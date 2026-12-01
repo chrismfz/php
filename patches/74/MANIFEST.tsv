@@ -1,0 +1,91 @@
+order	patch_no	decision	category	sha256	filename	reason
+1	43	skip	build/packaging	b5ea554132f0bed1eeba50f00e8f556e78abc24abb5f1d78c8b71ee4747ac77b	0002-Prevent-PEAR-package-from-bringing-in-devel.patch	build/packaging glue, not a source security/bug backport
+2	100	skip	build/packaging	0403a7bf3467437028975d2b5439dd0e63753d4ef835bf58f09960a6f896db48	0003-Modify-standard-mail-extenstion-to-add-X-PHP-Script-.patch	build/packaging glue, not a source security/bug backport
+3	101	skip	build/packaging	3c30fa42f835f5d7c5e50e66964b1b81ff730d2dfa12d14ed61c1a029095bc8f	0004-Removed-ZTS-support.patch	build/packaging glue, not a source security/bug backport
+4	104	skip	build/packaging	cd8f19e93e8bc1f8586ba3f2c8d5cc403cf29ed0493be96670b9439fda257e3c	0006-FPM-Ensure-docroot-is-in-the-user-s-homedir.patch	build/packaging glue, not a source security/bug backport
+5	105	skip	vendor/sapi	b3dbd93bf3825c82866f094a14707591a807e60974757bb06379b26fff4d8aeb	0007-Chroot-FPM-users-with-noshell-and-jailshell.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+6	106	skip	build/packaging	40f549a59f05dc1a3d4c39f94347662a2ad382b8f8c39fad94417760c4a9a7d7	0008-Patch-epoll.c-per-bug-report-in-upstream.patch	build/packaging glue, not a source security/bug backport
+7	107	skip	build/packaging	13a44f463652dba5a00306ddba6a05acd7d55a259e875f5481704a8a8b8d74ca	0009-Add-support-for-use-of-the-system-timezone-database-.patch	build/packaging glue, not a source security/bug backport
+8	108	skip	build/packaging	004d10c90dd357b66042c2591a7c222ca3908e4d3de1f27204cef0e178c61c6f	0010-Add-AUTOCONF-AUTOHEADER-variables-for-C6.patch	build/packaging glue, not a source security/bug backport
+9	402	skip	build/packaging	a55e7981dba3bd914ee8e38ddf73f52437cc9ca4bd9f3539e479beffd1259d58	0011-0022-PLESK-missed-kill.patch	build/packaging glue, not a source security/bug backport
+10	403	skip	build/packaging	68b048a5f875b9b7a37f7494259896b0e05b90de0eaf5b81eda289c91fcb2d5f	0012-Revert-new-.user.ini-search-behavior.patch	build/packaging glue, not a source security/bug backport
+11	404	skip	build/packaging	5046fa4481ab5c023de5352433e8369542d3502ea63f46803d1b76b3fb662b05	0013-Prevent-kill_all_lockers-from-crashing-PHP.patch	build/packaging glue, not a source security/bug backport
+12	405	skip	build/packaging	969629877829364781871acddff9aadb2734dbc8425df6e10ab23e7b202faeb8	0014-Update-libxml-include-file-references.patch	build/packaging glue, not a source security/bug backport
+13	210	skip	vendor/sapi	9bda529c370864f63e813aeba752f107058ea41c9ee1b7e5a7a87537f96e3644	litespeed-8.0.1-process_lsapi_phpini.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+14	211	skip	vendor/sapi	1f01c3b0f1e0c4e6c5eca3c62878abf153dca43a2a869015c265754479633f7d	litespeed-8.0.1-userini_homedir.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+15	212	skip	vendor/sapi	d8604c92c40acdb680f717cfaa9135b882ffc00088651e6538490a3aa1f7c4a3	litespeed-8.0.1-log.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+16	213	skip	vendor/sapi	2f4aa28896f2ff99c6de6436fa215e51f2e221e087a5a07561fca1c40c1ba881	litespeed-8.0.1.use_reject.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+17	215	skip	vendor/sapi	86f98239b73b168f73d630734d37a5aaa1ae44b150eeed5fa7817c5007977aaf	litespeed-8.0.1.avoid_zombies.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+18	216	skip	vendor/sapi	46b0215acc34a5637d4a478be5fcb2195c2dea794ef0422f03485ef9abcae629	litespeed-8.0.1.dis_keeplistener.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+19	217	skip	vendor/sapi	420f72c10dc6dde98fed0088c912d34e7df92cfd2daac686249107da56ba9e10	litespeed-8.0.1-graceful_stop.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+20	218	skip	vendor/sapi	847ad299b7c4375f785f27469a026d1bf49a1183af06784cb5ab4cf442ab320e	litespeed-8.0.1.crash_limit.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+21	219	skip	vendor/sapi	fc6dbda1d4fdf7236778d5c3b9a6343e6ab810a47090e9688794ba9943aa10e0	litespeed-8.0.1-tsrmls.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+22	220	skip	vendor/sapi	fa4419e11069a4c7f6fe391939d4288b50ba0994ced0c650b7d9d027d40c447a	litespeed-8.1-cloudlinux.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+23	221	skip	vendor/sapi	52cdc2e745a420cfa78c83ab482001371e9e8053d323169f65588f452b555136	litespeed-8.0.1.wink_fix.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+24	222	skip	vendor/sapi	a30f0094074c3605b9b204b2f6236c5c68c6a1511737c1a2b9be7bd8c5a8cfea	litespeed-8.0.1-move_override_ini.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+25	223	skip	vendor/sapi	18c203d514bb5658088df99273b1a9a74923bdcaee04d3a01c72397407d5b344	litespeed-8.3-document_root_env.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+26	15	skip	build/packaging	2e9036caec2019df2af43ba8671136ec06fc8877fed786aeaee383c931c92747	0015-libxml2-2.13-makes-changes-to-how-the-parsing-state-.patch	build/packaging glue, not a source security/bug backport
+27	16	skip	build/packaging	29177c3570303889272c74c1fd502ad1e94481c2aac6cc11d57103a819a98eb8	0016-ZC-12495-Force-c-17-for-latest-libicu-support.patch	build/packaging glue, not a source security/bug backport
+28	17	skip	build/packaging	5743562d6346aece2b7a8648737daa51dd256b7c2061866cc943169540dd0cf6	0017-Fix-libxml2-v2.15.0-compatibility.patch	build/packaging glue, not a source security/bug backport
+29	44	skip	build/packaging	7048d2c051d8ab271a1c95875b36f9375d4bca8b522013fc82472b56607ff105	0044-Report-PHP-version-7.4.34.patch	build/packaging glue, not a source security/bug backport
+30	45	keep	CVE	346b1cf99881f3221ba1e9e3a0ed48d1cfc1737f3e5e54d371c4c8a0ba42424a	0045-Fix-CVE-2026-91765-and-CVE-2025-14181-in-ext-soap.patch	
+31	1000	skip	vendor/sapi	a34dd390e6867acd556b2cb7f33ae5b7297f04f909a4deb1b7cd8aeb0fad9324	cloudlinux-php-fpm.7.0.dl.ea-php.v4.patch	CloudLinux/LiteSpeed/EA4 runtime- or SAPI-specific
+32	1001	skip	build/packaging	423d03392e57aef4fcc621f41fb903b0137caca4a97adb7f1db7fea7580f4a7a	1001-Fix-build-snmp-without-des.patch	build/packaging glue, not a source security/bug backport
+33	1002	keep	forced	2c50f04ef183f169380424d12a598949f54ea380732c4c8c54d9f1b031a1e076	php-7.0.33-fix-for-openssl-3.0.x.patch	force-kept via patches-local/include
+34	900	keep	CVE	cd0cedb0b9033627674acad6c8f105fb6fa1bfd88d2ad2fec2f78c26282deaa6	php-upstream-CVE-2022-31631.patch	
+35	901	keep	CVE	cba206ddb91d8e9e23fc1642aee77c03d0298495d19a7fa60ec5652a07576024	upstream-CVE-2023-0568.patch	
+36	902	keep	CVE	c1da666844068db2b5227666bc49b9d7079bba70f51b97f1c2cf0f0a02b3c531	alt-php74-CVE-2023-0662.patch	
+37	903	keep	CVE	b0009da9683d3b918f5b2170b86ff5187683024d03f78edca478569dc0e417a4	upstream-CVE-2023-0567.patch	
+38	904	keep	CVE	edf0780657751d2aaf6e7c83c23a7ed9dfc1eda8aecea7fd9ea0485011768ba4	php-7.4-CVE-2023-3823.patch	
+39	905	keep	CVE	1d5db885f62c714b7504baa35e1b57fb819b0a2882eefb870e59877d2e344100	php-upstream-CVE-2023-3824.patch	
+40	906	keep	CVE	62ab149637c316d14d75ba55e76b7bf7a65d7485e492b730cc2aa11a67512fc6	php-7.1-CVE-2023-3247.patch	
+41	907	keep	CVE	ad0ce29541a585077d938f742533f2783c09de55aed066b6a6be8cc4d948b69a	php-7.4-CVE-2022-4900.patch	
+42	908	keep	CVE	c1b0888857df94e35f02c1382b26953210cf6ab10d6b82ff690293b27d098924	php-7.3-CVE-2024-2756.patch	
+43	909	keep	CVE	9d71055f4b3dd893d3f6f0e14b87ba63979ddff7f3b7e24adc568f35d148eb7c	php-7.4-CVE-2024-3096.patch	
+44	910	keep	CVE	04a7ac56b8dd46e100a70d3b6087661000bfe5a772a771c92131c7f88edf8c76	php-7.4-CVE-2024-5458.patch	
+45	911	keep	CVE	f1b2388eb51f89575bc08c59c29c99633dcf4d79b7224d03b1f7bf514536a0ff	php-8.1-CVE-2024-8925.patch	
+46	912	keep	CVE	79aaee5cc99a5a83e96af1f1d36223c8691243587776c31089ebe79fac82983f	php-7.4.19-CVE-2024-9026.patch	
+47	913	keep	CVE	699324f2f8d70b81a933be46f26f8a9582adf5ace75a4c33d0872103c4af8da4	php-8.1-CVE-2024-8927.patch	
+48	914	keep	CVE	b3a3f0b3536a437b82edae39206f53e9abc1c23c91dd7c222ef92e3f1d4a32e9	php-8.2-CVE-2024-11233.patch	
+49	915	keep	CVE	db7c0ac75e152bb2c9a937652cd513cef194e20ad40d5fcd2cc3b7acb1bb6627	php-7.4.19-CVE-2024-11234.patch	
+50	916	keep	CVE	5afe3e5fa5093e61747a83eae871e01d21fa5480d354e18d5ac86f2e42acb995	php-7.3-CVE-2024-11236.patch	
+51	917	keep	CVE	f350cbb8f7cbf82a2cfbc04ee8cdddbaff15218a42ccaefeb70e6ec4fa18e341	php-7.4-CVE-2024-8929.patch	
+52	918	keep	CVE	67d7b1567811b7c8cc01c0c82e0cb0a2a4e997e817846c89f9b615e705c169d4	php-8.0-CVE-2025-1219.patch	
+53	919	keep	CVE	6c8ed3c483cd625e874ba7d505bcad755f361bb68c78be673392c18a1de0b9b2	php-7.4-CVE-2025-1217_CVE-2025-1734_CVE-2025-1861.patch	
+54	920	keep	CVE	e07cb18c0514923ff35dcdeebfad11d2cb2f25a94767f5599d1b6ecf3408f87d	php-7.4-CVE-2024-11235.patch	
+55	921	keep	CVE	3263c703ccefe2f80b45602977f2331cd3d0d405be40e6e8a4e32d1920f1aca0	php74-CVE-2025-1220.patch	
+56	922	keep	CVE	cc2e2cbf7cde55ff9b2657a81b0e31324edff8a267fffc2552737b9b5f110081	php74-CVE-2025-6491.patch	
+57	923	keep	CVE	e5a92a6ad6622c8582e112b23b984829379f1635d6d2af7bdd143e30441d61bd	CVE-2025-14178.patch	
+58	924	keep	CVE	a08698bd896a7071c26d8222ede46e42c0b3be304679be53e2f82ad50d724a31	CVE-2025-1736.patch	
+59	1100	keep	CVE	6c357be32a1e9ddf09fd4157b01ea3c5d8bd1e4b0bc1bfcfdb0a61a84e8ff859	php-7.4-CVE-2026-6722.patch	
+60	1101	keep	CVE	3eba41aa40c14e3c4851af602278b4363a4944a7485f9384a28d07f07f69bcad	php-7.4-CVE-2026-7262.patch	
+61	1102	keep	CVE	e250c01a254766453c25ba000b68cf176721c4046b962fd9ac2da95bf2eca331	php-7.4-CVE-2026-6735.patch	
+62	1103	keep	CVE	0290130357c1317bf1efa07b82ecb7b83b5f08add188422da9c3108210adc773	php-7.4-CVE-2026-7261.patch	
+63	1104	keep	CVE	6dab06a4696205e56d8482fd0b3f3244f1398369e547b0b3098564e109836f4e	php-7.4-CVE-2026-7568.patch	
+64	1105	keep	CVE	73af33f22e4e092236aa14746c1f3d8f171551346fc9958845f398980717a28d	php-7.4-CVE-2026-14355.patch	
+65	1106	keep	CVE	7c9ce87ac3694ff3b79a456af964e2645b84400433dd5c8c8f2c6c3b538106b8	php-7.4-CVE-2026-9672.patch	
+66	1107	keep	CVE	f05afe76f59ca4da209cef6b0f04c4c517a6be27750c931b09ac5a6a38512778	php-7.4-CVE-2026-17543.patch	
+67	1108	keep	CVE	21438abb11efcef32873851d11f55bb94f07439dff09d12c94b88d3ae13fd234	php-7.4-CVE-2026-7260.patch	
+68	1109	keep	CVE	291baf9e13346cdd158ffd41be9a480fa5d693088fcb66aba6135fe1b4f4dbff	php-7.4-CVE-2026-109618-109619.patch	
+69	1110	keep	CVE	2f9d3007e22fa677daa2cc32144aab4537f7bcc47a27cc1c7841e3bab72bddab	php-7.4-CVE-2025-1735.patch	
+70	1111	keep	CVE	f1acb19f15822c56cbd9558d32ab041886f49f42a550c48c6134e9af73ad2d9e	php-7.4-CVE-2026-92842.patch	
+71	1113	keep	CVE	8fd31c54574104bd0306cce65d1f0a11bc24180e074f74a88fc840b35877249d	php-7.4-CVE-2026-6103.patch	
+72	1115	keep	CVE	4c0bacbd49971dfd462ddf104d3303a7c4f43265dd396e86752bcc02f3c860a5	php-7.4-CVE-2026-91766.patch	
+73	1116	keep	CVE	c599ab387f290a585ac1a8dd91793406a0cc0fc715ea28311255c48a48ec7303	php-7.4-CVE-2026-91767.patch	
+74	1117	keep	CVE	aab9bbc5fa3dbb057e8cbd2742199ea9a822438f90abc13efaa758ab4299794c	php-7.4-CVE-2026-91769.patch	
+75	1118	keep	CVE	952370fdb734b35df316e604dec1d182a888a050c21a6361ac5009e133f19830	php-7.4-CVE-2026-93682.patch	
+76	1119	keep	CVE	2698043c1061370c2a4d24a21f8b0f480e1916287787da5477b2a8a55cc8c0fd	php-7.4-CVE-2026-91768.patch	
+77	1120	keep	CVE	cfe189170a27480b9d7ebe27354c31af92eae003f7ca374aacfd7eadb7ba6438	php-7.4-CVE-2025-1218.patch	
+78	1121	keep	CVE	9eab2db88b3995853f744b41fd1432f06d839c2342a1346b9c4c4a95201ac5b2	php-7.4-CVE-2026-15353.patch	
+79	1122	keep	CVE	3c987958c21ca944d9d1e35bd48f09a82157057c96f9b3808f08b6a0e543b6d3	php-7.4-CVE-2026-126714.patch	
+80	1123	keep	CVE	020ec5c606e3b30c70d6f127d17cc07233d494bd972890f2b39af1c4a4a64f01	php-7.4-CVE-2026-127960.patch	
+81	1124	keep	CVE	63b00b2855416552c1e266f5923d1e45282af3c283749b92d30d467c35e356a4	php-7.4-CVE-2026-128064.patch	
+82	1125	keep	CVE	2d7f98df6702eba7fcf780fb7d26206b1f274bf578943deddda94c68e00cffb6	php-7.4-CVE-2026-128090.patch	
+83	1126	keep	CVE	4cd9e2a9d98b72be63eef30bcb92f9ae6bdd01638e55e6f9b9af202104b89d36	php-7.4-CVE-2026-129289.patch	
+84	1127	keep	CVE	1570523470b2ae98a1fd31851c490b64a19555cd99aa5c402ffbc93323df08d3	php-7.4-CVE-2026-129291.patch	
+85	1128	keep	CVE	8cc6954e248baca9cc41b28d45da8996b0219c1a8c98153f9f054488fa030004	php-7.4-CVE-2026-129292.patch	
+86	1129	keep	CVE	f98443a8a9588dee4be01b8518941c9e286c9a476827c16905bb30676fe1cf5d	php-7.4-CVE-2026-129474.patch	
+87	1130	keep	CVE	89191a22968a3ca50151e849e7ec11027566dfc9cf42bdff1ed9ced8b54b85db	php-7.4-CVE-2026-129481.patch	
+88	1131	keep	CVE	5e5516b34ef54a7fb567e0b005015e0e3c81258c9c1b31a71625687faa0fe354	php-7.4-CVE-2026-129496.patch	
+89	1132	keep	CVE	d040e3f976671c42772991b90247b6e619204ec0f4271d89e8e8d1eb00ee395b	php-7.4-CVE-2026-129506.patch	
+90	1133	keep	CVE	b4ff839a99463934d85bec50b415a70ad76b2fdf53726b09d4c2b75e432211a7	php-7.4-CVE-2026-129538.patch	

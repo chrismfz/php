@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# build.sh — build a legacy PHP (5.3, 5.6, 7.0/7.1/7.2/7.3) for NGM, patched.
+# build.sh — build a legacy PHP (5.3, 5.6, 7.0/7.1/7.2/7.3/7.4) for NGM, patched.
 #
 # One builder, one repo, every source-built minor. Pick it with PHP_MINOR
-# (default 7.3 — the closest to the still-packaged 7.4 and therefore the easiest):
+# (default 7.3):
 #
 #   sudo PHP_MINOR=7.3 ./build.sh
 #
@@ -22,7 +22,7 @@
 # SRPM is shaped, and the only sane way to serve many minors from one repo.
 #
 # Env knobs:
-#   PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3  which minor to build (default 7.3)
+#   PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3|7.4  which minor to build (default 7.3)
 #   PHP_RELEASE=7.3.33          pin an exact patch release (default: newest known)
 #   FORCE=1                     rebuild PHP even if the prefix already exists
 #   FORCE_DEPS=1                also rebuild the shared OpenSSL/curl/libmcrypt
@@ -48,7 +48,8 @@ case "$PHP_MINOR" in
   7.1) PHP_RELEASE_DEFAULT="7.1.33" ;;
   7.2) PHP_RELEASE_DEFAULT="7.2.34" ;;
   7.3) PHP_RELEASE_DEFAULT="7.3.33" ;;
-  *)   echo "ERROR: unsupported PHP_MINOR '${PHP_MINOR}' (expected 5.3|5.6|7.0|7.1|7.2|7.3)" >&2; exit 2 ;;
+  7.4) PHP_RELEASE_DEFAULT="7.4.33" ;;
+  *)   echo "ERROR: unsupported PHP_MINOR '${PHP_MINOR}' (expected 5.3|5.6|7.0|7.1|7.2|7.3|7.4)" >&2; exit 2 ;;
 esac
 PHP_SERIES="$PHP_MINOR"
 PHP_RELEASE="${PHP_RELEASE:-$PHP_RELEASE_DEFAULT}"
@@ -63,6 +64,13 @@ case "$PHP_MINOR" in 5.3|5.6|7.0|7.1) USE_MCRYPT=1 ;; esac
 # code still calls mysql_*(), so 5.x builds it on mysqlnd. Snuffleupagus needs 7.0+.
 PHP5=0
 case "$PHP_MINOR" in 5.*) PHP5=1 ;; esac
+
+# PHP 7.4 moved most bundled libraries to pkg-config and renamed their configure
+# switches: gd is --enable-gd (+ --with-jpeg/--with-freetype, no dirs; libpng is
+# implied), zip is --with-zip against the system libzip (the bundled copy is gone),
+# sqlite3/pdo_sqlite take no DIR, and mbstring needs the system oniguruma.
+PHP74=0
+case "$PHP_MINOR" in 7.4) PHP74=1 ;; esac
 
 # Zend OPcache was bundled from 5.5 on; 5.3 has none to build, load or verify.
 USE_OPCACHE=1
@@ -79,6 +87,7 @@ declare -A PHP_SHA256=(
   [7.1.33]="bd7c0a9bd5433289ee01fd440af3715309faf583f75832b64fe169c100d52968"
   [7.2.34]="409e11bc6a2c18707dfc44bc61c820ddfd81e17481470f3405ee7822d8379903"
   [7.3.33]="166eaccde933381da9516a2b70ad0f447d7cec4b603d07b9a916032b215b90cc"
+  [7.4.33]="924846abf93bc613815c55dd3f5809377813ac62a9ec4eb3778675b82a27b927"
 )
 
 NGM_ROOT="${NGM_ROOT:-/opt/ngm/php}"
@@ -271,7 +280,7 @@ install_deps() {
       libjpeg-dev libpng-dev libfreetype6-dev libbz2-dev libreadline-dev \
       libxslt1-dev libgmp-dev libsqlite3-dev zlib1g-dev libgettextpo-dev \
       libcrypt-dev libpq-dev libldap2-dev libsasl2-dev libtidy-dev \
-      libaspell-dev libonig-dev
+      libaspell-dev libonig-dev libzip-dev
     if [ "$ENABLE_SNUFFLEUPAGUS" = "1" ]; then
       log "installing Snuffleupagus (phpize) build dependencies"
       apt-get install -y --no-install-recommends autoconf automake libtool re2c
@@ -607,7 +616,7 @@ apply_patches() {
 
 build_php() {
   local openssl_libdir curl_libdir mcrypt_libdir openssl_pc_prefix
-  local -a mcrypt_configure=() php5_configure=() opcache_configure=()
+  local -a mcrypt_configure=() php5_configure=() opcache_configure=() lib_configure=()
 
   if [ -x "${PREFIX}/sbin/php-fpm" ] && [ "$FORCE" != "1" ]; then
     die "PHP ${PHP_SERIES} already exists at ${PREFIX}/sbin/php-fpm (use FORCE=1 to rebuild)."
@@ -633,6 +642,19 @@ build_php() {
   fi
   [ "$PHP5" = "1" ] && php5_configure=("--with-mysql=mysqlnd")
   [ "$USE_OPCACHE" = "1" ] && opcache_configure=("--enable-opcache")
+  if [ "$PHP74" = "1" ]; then
+    lib_configure=(
+      --with-zip
+      --enable-gd --with-jpeg --with-freetype
+      --with-sqlite3 --with-pdo-sqlite
+    )
+  else
+    lib_configure=(
+      --enable-zip
+      --with-gd --with-jpeg-dir=/usr --with-png-dir=/usr --with-freetype-dir=/usr
+      --with-sqlite3=/usr --with-pdo-sqlite=/usr
+    )
+  fi
 
   pkg-config --exists openssl || die "private OpenSSL pkg-config metadata not found."
   openssl_pc_prefix="$(pkg-config --variable=prefix openssl)"
@@ -665,10 +687,9 @@ build_php() {
       --enable-soap
       --enable-sockets
       --enable-sysvmsg --enable-sysvsem --enable-sysvshm
-      --enable-zip
+      "${lib_configure[@]}"
       --with-bz2
       --with-curl="${CURL_PREFIX}"
-      --with-gd --with-jpeg-dir=/usr --with-png-dir=/usr --with-freetype-dir=/usr
       --with-gettext
       --with-gmp
       --with-iconv
@@ -683,8 +704,6 @@ build_php() {
       --with-ldap-sasl=/usr
       --with-tidy=/usr
       --with-pspell=/usr
-      --with-sqlite3=/usr
-      --with-pdo-sqlite=/usr
       --with-readline
       --with-xsl
       --without-pear

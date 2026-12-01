@@ -1,0 +1,4 @@
+srpm_filename	ea-php74-php-7.4.34-2.el8.cloudlinux.2.src.rpm
+srpm_sha256	6cc712a618db818bc576d46f06b6e5ab33ae9a99de6b71e268ddd6f8953e2f52
+srpm_release	2.el8.cloudlinux.2
+source_url	https://repo.cloudlinux.com/cloudlinux/EA4/8.1/updates/src/ea-php74-php-7.4.34-2.el8.cloudlinux.2.src.rpm

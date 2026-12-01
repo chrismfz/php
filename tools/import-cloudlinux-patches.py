@@ -3,7 +3,7 @@
 import-cloudlinux-patches.py — refresh this repo's security patch series from a
 public CloudLinux EA4 SRPM.
 
-CloudLinux keeps backporting security/bug fixes to EOL PHP (here: 7.0/7.1/7.2/7.3)
+CloudLinux keeps backporting security/bug fixes to EOL PHP (here: 5.3/5.6/7.0–7.4)
 long past php.net's end-of-life and ships them, one patch per fix, inside the
 public EA4 source RPMs at https://repo.cloudlinux.com/cloudlinux/EA4/ . This tool
 cracks a downloaded .src.rpm open (no rpm/rpm2cpio needed — stdlib only), reads

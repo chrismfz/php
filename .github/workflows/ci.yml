@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        minor: ["5.3", "5.6", "7.0", "7.1", "7.2", "7.3"]
+        minor: ["5.3", "5.6", "7.0", "7.1", "7.2", "7.3", "7.4"]
     name: patches (${{ matrix.minor }})
     steps:
       - uses: actions/checkout@v4

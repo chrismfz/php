@@ -2,19 +2,19 @@
 
 > **This repo is `chrismfz/php`** (renamed from `chrismfz/php7`; GitHub redirects
 > the old url), the one home for every source-built legacy PHP: **5.3**, **5.6** and
-> **7.0–7.3**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
+> **7.0–7.4**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
 > `chrismfz/php56` source forks, which are archived.
 
-One builder for the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3** runtimes NGM
-compiles and runs past php.net's EOL. Neither Remi (EL starts at 7.4) nor — on
-EL — anyone else packages these, so NGM builds them from source into
+One builder for the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3 / 7.4** runtimes NGM
+compiles and runs past php.net's EOL. Neither Remi (EL starts at 7.4, and its 7.4 is
+as EOL as upstream's) nor — on EL — anyone else packages 5.3–7.3, so NGM builds them from source into
 `/opt/ngm/php/<minor>` and auto-discovers the result. On Debian these come from
 Sury; this tree is for the EL gap.
 
 This repo carries no PHP source, only:
 
 - **`build.sh`** — one version-parameterized builder
-  (`PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3`, default 7.3);
+  (`PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3|7.4`, default 7.3);
 - **`patches/<nn>/`** — the CloudLinux security series per minor;
 - **`patches-local/<nn>/`** — our hand-maintained overlay per minor;
 - **`ioncube/`** — the bundled ionCube loaders;
@@ -63,14 +63,14 @@ Debian/Ubuntu.
 | **A. Standalone** (any server, no NGM) | `/opt/ngm/php/<minor>` | you: CLI, PHP-FPM, your web server |
 | **B. cPanel** | an `ngm-phpNN` RPM under `/opt/ngm/ngm-phpNN` | WHM → MultiPHP Manager, next to `ea-phpNN` and `alt-phpNN` |
 
-The prefix is **`ngm-php`** (`ngm-php53` … `ngm-php73`). cPanel's own packages are
+The prefix is **`ngm-php`** (`ngm-php53` … `ngm-php74`). cPanel's own packages are
 `ea-php`, CloudLinux's are `alt-php`, and ours are `ngm-php`.
 
 ### A. Standalone (any EL or Debian server)
 
 ```sh
 git clone https://github.com/chrismfz/php.git && cd php
-sudo PHP_MINOR=7.3 ./build.sh          # or 5.3 | 5.6 | 7.0 | 7.1 | 7.2 (default 7.3)
+sudo PHP_MINOR=7.3 ./build.sh          # or 5.3 | 5.6 | 7.0 | 7.1 | 7.2 | 7.4 (default 7.3)
 ```
 
 This takes about 10–20 minutes per minor; the first one also builds the private
@@ -267,7 +267,7 @@ them alone:
   sources for **php5 (5.6), php7.0, php7.3 and php7.4**
   (`https://deb.freexian.com/extended-lts/pool/main/p/`), one Debian patch per
   fix, with the same speed (their PHP2SHELL upload is dated 2026-10-21, like
-  CloudLinux's). `elts/{56,70,73}/ELTS` records the upload we last looked at and
+  CloudLinux's). `elts/{56,70,73,74}/ELTS` records the upload we last looked at and
   `elts/<nn>/series` its patch list (its own directory: the CloudLinux importer
   regenerates `patches/<nn>/` from scratch); `check-deps.py` (check `elts`) reports a new one.
 - **`tools/elts-audit.py`** answers "what does ELTS fix that our tree lacks",
@@ -283,7 +283,7 @@ them alone:
   reached alt-php53/56/72 in 2026-10, while ea-php still lacked them in 2026-11).
   `check-deps.py` (check `altphp`) reports a new release and the CVEs it names that
   our patches do not; we then check our tree and port, as with ELTS.
-- **If EA4 closes:** keep the last series; take new fixes from ELTS for 5.6/7.0/7.3
+- **If EA4 closes:** keep the last series; take new fixes from ELTS for 5.6/7.0/7.3/7.4
   (the audit says which apply as-is), port them to 7.1/7.2 and 5.3 the same way, and
   carry them as `patches-local/<nn>/CVE-*.patch` with the usual header. Upstream's
   own security commits (php-src 8.x branches, GHSA advisories) stay the last resort,
@@ -299,6 +299,7 @@ adopting its MISSING fixes is the next step (its own reviewed change).
 
 | minor | default release | patches | notes |
 |------|-----------------|---------|-------|
+| 7.4  | 7.4.33          | ✅ 59 series + 3 local (58 CVEs) | apply-verified (no rejects, tests included); host build pending; sha256 pinned |
 | 7.3  | 7.3.33          | ✅ 76 series + 1 local (35 CVEs) | **built & verified** (ionCube, OPcache); sha256 pinned |
 | 7.2  | 7.2.34          | ✅ 82 series + 1 local (35 CVEs) | **built & verified**; sha256 pinned; no `ext/mcrypt` |
 | 7.1  | 7.1.33          | ✅ 127 series + 1 local (39 CVEs) | **built & verified**; sha256 pinned; `ext/mcrypt` present (deprecated) |

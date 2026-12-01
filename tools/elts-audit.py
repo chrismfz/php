@@ -95,7 +95,7 @@ def added_lines_present(pf, tree):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--minor", required=True, help="our minor whose tree is checked (53, 56, 70 … 73)")
+    ap.add_argument("--minor", required=True, help="our minor whose tree is checked (53, 56, 70 … 74)")
     ap.add_argument("--from", dest="src", help="minor whose elts/<nn>/ELTS names the ELTS package (default: --minor)")
     ap.add_argument("--tree", help="an already patched tree to check instead of building one")
     ap.add_argument("--all", action="store_true", help="also check ELTS patches whose CVE our series already names")
@@ -103,7 +103,7 @@ def main():
     src = args.src or args.minor
     elts = os.path.join(ROOT, "elts", src, "ELTS")
     if not os.path.exists(elts):
-        sys.exit(f"no {os.path.relpath(elts, ROOT)}; ELTS covers 56/70/73, use --from for the others")
+        sys.exit(f"no {os.path.relpath(elts, ROOT)}; ELTS covers 56/70/73/74, use --from for the others")
     f = read_tsv(elts)
     pkg, ver, pool = f["package"], f["version"], f["pool_url"]
     tree = args.tree or patched_tree(args.minor)
