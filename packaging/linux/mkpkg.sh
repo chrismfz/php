@@ -62,6 +62,7 @@ declare -A DEB_PKG=(
   [libgnutls.so.30]="libgnutls30t64 | libgnutls30"
   [libnettle.so.8]="libnettle8t64 | libnettle8"
   [libhogweed.so.6]="libhogweed6t64 | libhogweed6"
+  [libevent-2.1.so.7]="libevent-2.1-7t64 | libevent-2.1-7"
   [libgssapi_krb5.so.2]="libgssapi-krb5-2" [libkrb5.so.3]="libkrb5-3"
   [libk5crypto.so.3]="libk5crypto3" [libcom_err.so.2]="libcom-err2"
 )
