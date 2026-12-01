@@ -229,6 +229,10 @@ do_common() {
     build_curl
     build_libmcrypt
   )
+  # The extracted source trees are spent once installed (a rerun skips the
+  # build); keep only the verified tarballs in the cache. Disk is small.
+  find /build -mindepth 1 -maxdepth 1 -type d \
+    \( -name 'openssl-*' -o -name 'curl-*' -o -name 'libmcrypt-*' \) -exec rm -rf {} +
   if [ -n "$existing" ]; then
     log "ngm-php-common ${COMMON_VERSION} already packaged ($(basename "$existing")); not repackaging"
     return
