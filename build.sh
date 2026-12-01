@@ -257,8 +257,11 @@ install_deps() {
     dnf install -y 'dnf-command(config-manager)' || true
     dnf config-manager --set-enabled crb 2>/dev/null || true
     dnf install -y epel-release 2>/dev/null || true
+    # Only the curl command is needed (downloads). EL9/10 minimal images ship
+    # curl-minimal, which conflicts with the full curl package: never swap it.
+    command -v curl >/dev/null 2>&1 || dnf install -y curl
     dnf install -y \
-      gcc gcc-c++ make ca-certificates curl git patch pkgconf-pkg-config \
+      gcc gcc-c++ make ca-certificates git patch pkgconf-pkg-config \
       perl perl-FindBin perl-IPC-Cmd perl-File-Compare perl-Data-Dumper \
       m4 tar gzip bzip2 xz \
       libxml2-devel gnutls-devel nettle-devel libjpeg-turbo-devel libpng-devel \
