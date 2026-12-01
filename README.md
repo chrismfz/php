@@ -299,7 +299,7 @@ adopting its MISSING fixes is the next step (its own reviewed change).
 
 | minor | default release | patches | notes |
 |------|-----------------|---------|-------|
-| 7.4  | 7.4.33          | ✅ 59 series + 3 local (58 CVEs) | apply-verified (no rejects, tests included); host build pending; sha256 pinned |
+| 7.4  | 7.4.33          | ✅ 59 series + 3 local (58 CVEs) | **built & verified on Ubuntu 24.04** (ionCube 15.5, OPcache, hardening, the three OpenSSL suites); phpt vs pristine+OpenSSL-3-compat: 105 → 117 failures, the 12 new all explained (8 session upload-progress tests and bug45392: CVE-2026-109618/9 disables the callback and `_exit()`s on OOM by design, as on 5.6–7.3; 3 GHSA-hgf5 tests the series adds need DNS); EL host build pending; sha256 pinned |
 | 7.3  | 7.3.33          | ✅ 76 series + 1 local (35 CVEs) | **built & verified** (ionCube, OPcache); sha256 pinned |
 | 7.2  | 7.2.34          | ✅ 82 series + 1 local (35 CVEs) | **built & verified**; sha256 pinned; no `ext/mcrypt` |
 | 7.1  | 7.1.33          | ✅ 127 series + 1 local (39 CVEs) | **built & verified**; sha256 pinned; `ext/mcrypt` present (deprecated) |
