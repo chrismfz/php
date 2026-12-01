@@ -176,6 +176,38 @@ OpenSSL 3.5, curl and libmcrypt. That makes it self-contained, but slow (about 1
 per minor). A single `ngm-php-deps` RPM, required by every `ngm-phpNN`, would build them
 once, the same way `/opt/ngm/php/` shares them outside cPanel.
 
+### C. Packages for dnf / apt (`make rpm`, `make deb`)
+
+The `Makefile` builds every minor as a native package for **EL9, EL10, Debian 12 and
+Debian 13**, each inside a podman container of that distro (PHP links the distro's own
+libxml2, ICU, libzip…, so a package serves one distro release). Nothing is installed on
+the build host; per-distro builder images (base + `build.sh`'s own `install_deps`) and
+caches keep reruns fast.
+
+| package | what |
+|---|---|
+| `ngm-php` | metapackage: requires every `ngm-phpNN`. **Install this one**: a minor added later becomes a new dependency and arrives with the next `dnf upgrade` / `apt upgrade` (not `apt-get upgrade`, which never installs a new package) |
+| `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, ionCube, OPcache, the Snuffleupagus module (not enabled) |
+| `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS) and libmcrypt under `/opt/ngm/php`, shared by every minor; an OpenSSL bump is one package, not seven |
+
+Versions: `ngm-phpNN` is the PHP release (`7.4.33-1.<YYYYMMDDHHMM>`), so every build is
+newer than the last; on Debian with `~deb12`/`~deb13` appended. Edited config survives an
+upgrade: `%config(noreplace)` on EL, and on Debian the defaults ship in `etc.dist/` and
+`postinst` copies only the missing ones (no dpkg conffile prompt for `apt -y`).
+
+```sh
+make pkg DISTRO=el10 MINOR=7.4   # one minor on one distro (+ common + metapackage)
+make rpm                         # every minor, EL9 + EL10   -> dist/el9, dist/el10
+make deb                         # every minor, Debian 12+13 -> dist/deb12, dist/deb13
+make sync                        # -> repo.nixpal.com:~/packages/php/<distro>/
+make release                     # rpm + deb + SHA256SUMS + tag + GitHub release + sync
+```
+
+`make sync` uploads into a directory per distro, not into `~/packages/{rpm,deb}`, because
+the repo host publishes those into one `el/` repo and one apt dist, which suits a static
+binary but not a per-distro PHP. Publishing `~/packages/php/<distro>/` (one dnf repo per
+EL major, one apt codename per Debian release) is a step on the repo host.
+
 ## Our own patches (`patches-local/<nn>/*.patch`)
 
 Anything WE change in PHP's source — a backport CloudLinux doesn't ship (yet), a
