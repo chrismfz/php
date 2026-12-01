@@ -13,6 +13,10 @@ DISTRO="${ID}${VERSION_ID%%.*}"
 
 shopt -s nullglob
 if command -v dnf >/dev/null 2>&1; then
+  # EL9 keeps aspell (pspell) in CRB; EL10 has it in AppStream
+  if [ "${VERSION_ID%%.*}" = 9 ]; then
+    dnf -q install -y dnf-plugins-core >/dev/null 2>&1 && dnf config-manager --set-enabled crb
+  fi
   pkgs=(/pkgs/rpm/ngm-php-common-*.rpm /pkgs/rpm/ngm-php[0-9]*.rpm)
   # the metapackage only when every minor it requires was built
   meta=(/pkgs/rpm/ngm-php-[0-9]*.noarch.rpm)

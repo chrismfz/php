@@ -282,7 +282,10 @@ do_common() {
   fi
   mkdir -p "${stage}${NGM_ROOT}"
   cp -a "${NGM_ROOT}/openssl-3.5" "${NGM_ROOT}/curl-gnutls" "${NGM_ROOT}/libmcrypt" "$LIBDIR" "${stage}${NGM_ROOT}/"
-  rm -rf "${stage}${NGM_ROOT}"/*/share/man "${stage}${NGM_ROOT}"/*/share/doc "${stage}${NGM_ROOT}"/*/ssl/misc
+  rm -rf "${stage}${NGM_ROOT}"/*/share/man "${stage}${NGM_ROOT}"/*/share/doc "${stage}${NGM_ROOT}"/*/ssl/misc \
+         "${stage}${NGM_ROOT}"/openssl-3.5/misc
+  # c_rehash is a perl script nothing here runs; shipping it makes perl a dependency
+  rm -f "${stage}${NGM_ROOT}/openssl-3.5/bin/c_rehash"
   find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
 
   local summary desc
