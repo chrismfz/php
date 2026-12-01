@@ -279,6 +279,7 @@ do_php() {
     "$stage" "$req"
   # leave the next minor room on a small disk: the cached tarballs stay
   rm -rf /build/php-"${release}"
+  find /build -mindepth 1 -maxdepth 1 -type d -name 'snuffleupagus-*' -exec rm -rf {} +
 }
 
 do_meta() {
