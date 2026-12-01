@@ -147,10 +147,8 @@ deb_build() {
         mv "${d}/${f}" "${d}.dist/${f}"
       done
     done
-    if [ -f "${root}${NGM_ROOT}/openssl-3.5/openssl.cnf" ]; then
-      mkdir -p "${root}${NGM_ROOT}/openssl-3.5/etc.dist"
-      mv "${root}${NGM_ROOT}/openssl-3.5/openssl.cnf" "${root}${NGM_ROOT}/openssl-3.5/etc.dist/openssl.cnf"
-    fi
+    # openssl.cnf ships as is: build.sh manages it (the legacy-provider block),
+    # and OpenSSL reads it from exactly that path.
     shl="$(deb_shlibdeps "$root")"
   else
     arch=all
@@ -206,7 +204,10 @@ deb_shlibdeps() {
   rm -rf "$tmp"; mkdir -p "${tmp}/debian"
   printf 'Source: ngm-php\n\nPackage: ngm-php\nArchitecture: any\n' > "${tmp}/debian/control"
   out="$(cd "$tmp" && dpkg-shlibdeps -O --ignore-missing-info "${libdirs[@]}" "${elfs[@]}" 2>/dev/null)" || true
-  sed -n 's/^shlibs:Depends=//p' <<<"$out"
+  # Debian's own libssl3/libcurl4 (…t64 on 13) share our private libraries'
+  # sonames, so shlibs names them; the RPATH loads ours, so drop them.
+  sed -n 's/^shlibs:Depends=//p' <<<"$out" | tr ',' '\n' | sed 's/^ *//' \
+    | grep -vE '^lib(ssl3|curl4|curl3-gnutls|mcrypt4)(t64)?( |$)' | paste -sd, - | sed 's/,/, /g'
 }
 
 package() {
