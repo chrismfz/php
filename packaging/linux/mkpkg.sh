@@ -237,7 +237,9 @@ do_common() {
   cp -a "${NGM_ROOT}/openssl-3.5" "${NGM_ROOT}/curl-gnutls" "${NGM_ROOT}/libmcrypt" "${stage}${NGM_ROOT}/"
   # build-only bits stay out of the runtime package
   rm -rf "${stage}${NGM_ROOT}"/*/share/man "${stage}${NGM_ROOT}"/*/share/doc "${stage}${NGM_ROOT}"/*/ssl/misc
-  find "${stage}${NGM_ROOT}" -name '*.a' -delete
+  # static archives are build-only; libtool .la files too (and EL's rpmbuild
+  # deletes them from the buildroot itself, which would break the file list)
+  find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
   log "packaging ngm-php-common ${COMMON_VERSION}"
   package ngm-php-common "$COMMON_VERSION" \
     "NGM private OpenSSL 3.5, curl (GnuTLS) and libmcrypt for the ngm-php runtimes" \
@@ -262,6 +264,7 @@ do_php() {
   rm -f "${stage}${NGM_ROOT}/${minor}/etc/conf.d/90-snuffleupagus.ini"
   rm -rf "${stage}${NGM_ROOT}/${minor}/etc/snuffleupagus.d"
   rm -rf "${stage}${NGM_ROOT}/${minor}/php/man"
+  find "${stage}${NGM_ROOT}" -name '*.la' -delete
 
   log "packaging ngm-php${nodot} ${release}"
   local req
