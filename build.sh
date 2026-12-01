@@ -280,7 +280,7 @@ install_deps() {
       libjpeg-dev libpng-dev libfreetype6-dev libbz2-dev libreadline-dev \
       libxslt1-dev libgmp-dev libsqlite3-dev zlib1g-dev libgettextpo-dev \
       libcrypt-dev libpq-dev libldap2-dev libsasl2-dev libtidy-dev \
-      libaspell-dev libonig-dev libzip-dev
+      libaspell-dev libpspell-dev libonig-dev libzip-dev
     if [ "$ENABLE_SNUFFLEUPAGUS" = "1" ]; then
       log "installing Snuffleupagus (phpize) build dependencies"
       apt-get install -y --no-install-recommends autoconf automake libtool re2c
