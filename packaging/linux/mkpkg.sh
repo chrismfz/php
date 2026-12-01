@@ -1,48 +1,82 @@
 #!/usr/bin/env bash
 #
-# mkpkg.sh — build and package NGM's legacy PHP for one distro, INSIDE a
-# container (the Makefile runs it; see `make help`). Never run it on a host:
-# it builds into /opt/ngm/php and installs build dependencies.
+# mkpkg.sh — build NGM's legacy PHP ONCE and package it as both .rpm and .deb.
+# Runs INSIDE the EL9 builder container (the Makefile starts it; see `make help`);
+# never on a host: it builds into /opt/ngm/php and installs build dependencies.
 #
-#   mkpkg.sh common       ngm-php-common: private OpenSSL 3.5 + curl/GnuTLS +
-#                         libmcrypt under /opt/ngm/php, shared by every minor
-#   mkpkg.sh php          ngm-phpNN for PHP_MINOR (build.sh, then package)
-#   mkpkg.sh meta         ngm-php: the metapackage that pulls in every minor
+#   mkpkg.sh common   ngm-php-common: private OpenSSL 3.5 + curl/GnuTLS + libmcrypt,
+#                     plus the bundled libraries below, under /opt/ngm/php
+#   mkpkg.sh php      ngm-phpNN for PHP_MINOR
+#   mkpkg.sh meta     ngm-php: the metapackage that requires every minor
 #
-# Packages are native to the container's distro: .rpm on EL, .deb on Debian.
-# PHP links the distro's own libxml2/ICU/libzip/..., so one build serves one
-# distro release only, which is why the Makefile runs one container per distro.
+# One build for every distro, the cfm-edge way: build on the OLDEST glibc we
+# target (EL9, 2.34), so the binaries run on EL9/EL10 and Debian 12/13 alike.
+# What makes that work is the set of libraries each binary needs from the system:
+# every soname must exist, unchanged, on all of them. Most do (libxml2.so.2,
+# libpq.so.5, …: those stay the distro's, and get the distro's security updates).
+# The few that differ between EL9 and Debian 12 are BUNDLED into /opt/ngm/php/lib
+# from the EL9 build root (see BUNDLE), and every binary finds them via RUNPATH.
+# They are frozen at build time: a CVE in one of them reaches servers when we
+# rebuild, not through apt/dnf — the price of one package for all.
 #
 # Env (set by the Makefile):
-#   DISTRO      el9 | el10 | deb12 | deb13      (names the output only)
 #   PHP_MINOR   5.3 … 7.4                        (php)
-#   MINORS      "5.3 5.6 …"                      (meta: what ngm-php requires)
+#   MINORS      "5.3 5.6 …"                      (meta)
 #   PKG_STAMP   YYYYMMDDHHMM: the package release, so every run is newer
-#   OUT         where packages land (default /out)
+#   OUT         where packages land (default /out): OUT/rpm, OUT/deb
 #   SRC         the repository, read-only (default /src)
 
 set -Eeuo pipefail
 
 SRC="${SRC:-/src}"
 OUT="${OUT:-/out}"
-DISTRO="${DISTRO:?DISTRO is required}"
 PKG_STAMP="${PKG_STAMP:?PKG_STAMP is required}"
 NGM_ROOT=/opt/ngm/php
+LIBDIR="${NGM_ROOT}/lib"                       # the bundled libraries
 MAINTAINER="Christos Panagiotakis <chris@nixpal.com>"
 HOMEPAGE="https://github.com/chrismfz/php"
 
-log() { printf '\033[1;34m==>\033[0m [%s] %s\n' "$DISTRO" "$*"; }
-die() { printf '\033[1;31mERROR:\033[0m [%s] %s\n' "$DISTRO" "$*" >&2; exit 1; }
+# Libraries whose soname differs between our targets (EL9 vs Debian 12: libxcrypt
+# 2 vs 1, OpenLDAP 2.6 vs 2.5, tidy 5.8 vs 5.6, libzip 1.7 vs 1.7-with-soname-4;
+# Cyrus SASL .so.3 vs .so.2). Bundled from the EL9 build root.
+BUNDLE=(libcrypt.so.2 libldap.so.2 liblber.so.2 libsasl2.so.3 libtidy.so.58 libzip.so.5)
 
-if command -v rpmbuild >/dev/null 2>&1; then FAMILY=rpm
-elif command -v dpkg-deb >/dev/null 2>&1; then FAMILY=deb
-else die "neither rpmbuild nor dpkg-deb found (not a builder image?)"; fi
+# Debian package for every soname a packaged ELF may need from the system.
+# "new | old": Debian 13's 64-bit-time_t rename first, Debian 12's name second.
+# A NEEDED soname missing here fails the build: add it after checking it exists,
+# with that soname, on Debian 12 AND 13 (else it belongs in BUNDLE).
+declare -A DEB_PKG=(
+  [libc.so.6]=libc6 [libm.so.6]=libc6 [librt.so.1]=libc6 [libdl.so.2]=libc6
+  [libpthread.so.0]=libc6 [libresolv.so.2]=libc6 [ld-linux-x86-64.so.2]=libc6
+  [libutil.so.1]=libc6
+  [libgcc_s.so.1]=libgcc-s1 [libstdc++.so.6]=libstdc++6
+  [libz.so.1]=zlib1g [libbz2.so.1]=libbz2-1.0 [liblzma.so.5]=liblzma5 [libzstd.so.1]=libzstd1
+  [libaspell.so.15]=libaspell15 [libpspell.so.15]=libaspell15
+  [libxml2.so.2]=libxml2 [libxslt.so.1]=libxslt1.1 [libexslt.so.0]=libxslt1.1
+  [libfreetype.so.6]=libfreetype6 [libjpeg.so.62]=libjpeg62-turbo
+  [libpng16.so.16]="libpng16-16t64 | libpng16-16"
+  [libgmp.so.10]=libgmp10 [libonig.so.5]=libonig5 [libpcre2-8.so.0]=libpcre2-8-0
+  [libpq.so.5]=libpq5 [libsqlite3.so.0]=libsqlite3-0
+  [libncurses.so.6]=libncurses6 [libtinfo.so.6]=libtinfo6
+  [libreadline.so.8]="libreadline8t64 | libreadline8"
+  [libgnutls.so.30]="libgnutls30t64 | libgnutls30"
+  [libnettle.so.8]="libnettle8t64 | libnettle8"
+  [libhogweed.so.6]="libhogweed6t64 | libhogweed6"
+  [libgssapi_krb5.so.2]="libgssapi-krb5-2" [libkrb5.so.3]="libkrb5-3"
+  [libk5crypto.so.3]="libk5crypto3" [libcom_err.so.2]="libcom-err2"
+)
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
+
+command -v rpmbuild >/dev/null 2>&1 || die "rpmbuild missing (not the builder image?)"
+command -v dpkg-deb >/dev/null 2>&1 || die "dpkg-deb missing (not the builder image?)"
+command -v patchelf >/dev/null 2>&1 || die "patchelf missing (not the builder image?)"
 
 WORK="$(mktemp -d /tmp/mkpkg.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$OUT"
+mkdir -p "${OUT}/rpm" "${OUT}/deb"
 
-# The private dependency versions come from build.sh, the one place they are pinned.
 dep_versions() {
   # shellcheck disable=SC1091
   ( source "${SRC}/build.sh" >/dev/null && printf '%s %s\n' "$OPENSSL_VERSION" "$CURL_VERSION" )
@@ -51,15 +85,24 @@ read -r OPENSSL_VERSION CURL_VERSION < <(dep_versions)
 COMMON_VERSION="${OPENSSL_VERSION}+curl${CURL_VERSION}"
 COMMIT="$(git -C "$SRC" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 
-if [ "$FAMILY" = rpm ]; then
-  DEB_SUFFIX=""
-else
-  DEB_SUFFIX="~${DISTRO}"            # 7.4.33-1.<stamp>~deb12: one name, one version per codename
-fi
+is_elf() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c4 "$1" 2>/dev/null | tr -d '\0')" = $'\x7fELF' ]; }
+
+# Sonames the packaged ELFs need that nothing in the package or the private
+# prefixes provides: what the distro must supply.
+system_needs() {
+  local root="$1" f s
+  local -A have=() need=()
+  while IFS= read -r -d '' f; do have["${f##*/}"]=1; done \
+    < <(find "$root" "${NGM_ROOT}" -name '*.so*' -print0 2>/dev/null)
+  while IFS= read -r -d '' f; do
+    is_elf "$f" || continue
+    while read -r s; do need["$s"]=1; done < <(patchelf --print-needed "$f" 2>/dev/null)
+  done < <(find "$root" -type f -print0)
+  for s in "${!need[@]}"; do [ -n "${have[$s]:-}" ] || echo "$s"; done | LC_ALL=C sort
+}
 
 # ── rpm ───────────────────────────────────────────────────────────────────────
 # rpm_build <name> <version> <summary> <description> <stage> <requires…>
-# Files under a stage etc/ that a site edits are %config(noreplace).
 rpm_build() {
   local name="$1" version="$2" summary="$3" desc="$4" stage="$5"; shift 5
   local top="${WORK}/rpm-${name}" spec list req date
@@ -89,14 +132,14 @@ rpm_build() {
 %global debug_package %{nil}
 %global __strip /bin/true
 %global __brp_check_rpaths %{nil}
-# The private OpenSSL/curl/libmcrypt are ngm-php-common's, never the system's:
-# provide nothing from /opt/ngm/php and require none of them by soname.
+# The private OpenSSL/curl/libmcrypt and the bundled libraries are ours, never
+# the system's: provide nothing from /opt/ngm/php, require none of them.
 %global __provides_exclude_from ^${NGM_ROOT}/.*\$
-%global __requires_exclude ^lib(ssl|crypto|curl|mcrypt)\\.so.*\$
+%global __requires_exclude ^(lib(ssl|crypto|curl|mcrypt|ldap|lber|sasl2|tidy|zip)\\.so|libcrypt\\.so\\.2).*\$
 
 Name:           ${name}
 Version:        ${version}
-Release:        1.${PKG_STAMP}%{?dist}
+Release:        1.${PKG_STAMP}
 Summary:        ${summary}
 License:        PHP-3.01 AND Apache-2.0 AND curl
 URL:            ${HOMEPAGE}
@@ -124,18 +167,17 @@ EOF
   } > "$spec"
   SOURCE_DATE_EPOCH="$(date -u +%s)" rpmbuild --quiet \
     --define "_topdir ${top}" --define "_binary_payload w9.gzdio" -bb "$spec"
-  find "${top}/RPMS" -name '*.rpm' -exec cp -f {} "$OUT"/ \; -exec basename {} \; | sed 's/^/    built /'
+  find "${top}/RPMS" -name '*.rpm' -exec cp -f {} "${OUT}/rpm/" \; -exec basename {} \; | sed 's/^/    built /'
 }
 
 # ── deb ───────────────────────────────────────────────────────────────────────
-# deb_build <name> <version> <summary> <description> <stage> <depends…>
-# A site's edits to php.ini & co. must survive upgrades without dpkg prompting
-# (apt -y cannot answer a conffile question), so those files ship under
-# <prefix>/etc.dist and postinst copies each one only where it is missing —
-# the deb twin of the rpm's %config(noreplace).
+# deb_build <name> <version> <summary> <description> <stage> <postinst> <depends…>
+# Edited config must survive upgrades without dpkg prompting (apt -y cannot
+# answer a conffile question): php.ini & co. ship under <prefix>/etc.dist and
+# postinst copies each only where it is missing (the rpm's %config(noreplace)).
 deb_build() {
-  local name="$1" version="$2" summary="$3" desc="$4" stage="$5"; shift 5
-  local root="${WORK}/deb-${name}" deps="" shl="" arch=amd64 d f
+  local name="$1" version="$2" summary="$3" desc="$4" stage="$5" postinst="$6"; shift 6
+  local root="${WORK}/deb-${name}" deps="" arch=amd64 d f s
   rm -rf "$root"; mkdir -p "${root}/DEBIAN"
   if [ -n "$stage" ]; then
     cp -a "${stage}/." "${root}/"
@@ -147,17 +189,17 @@ deb_build() {
         mv "${d}/${f}" "${d}.dist/${f}"
       done
     done
-    # openssl.cnf ships as is: build.sh manages it (the legacy-provider block),
-    # and OpenSSL reads it from exactly that path.
-    shl="$(deb_shlibdeps "$root")"
+    for s in $(system_needs "$root"); do
+      [ -n "${DEB_PKG[$s]:-}" ] || die "${name}: needs ${s} from the system, and DEB_PKG does not map it (check it exists on Debian 12 and 13, else BUNDLE it)"
+      case ", ${deps}, " in *", ${DEB_PKG[$s]}, "*) ;; *) deps="${deps:+${deps}, }${DEB_PKG[$s]}" ;; esac
+    done
   else
     arch=all
   fi
-  for d in "$@"; do deps="${deps:+${deps}, }${d}"; done
-  [ -n "$shl" ] && deps="${deps:+${deps}, }${shl}"
+  for d in "$@"; do deps="${d}${deps:+, ${deps}}"; done
   {
     echo "Package: ${name}"
-    echo "Version: ${version}-1.${PKG_STAMP}${DEB_SUFFIX}"
+    echo "Version: ${version}-1.${PKG_STAMP}"
     echo "Architecture: ${arch}"
     echo "Maintainer: ${MAINTAINER}"
     [ -n "$deps" ] && echo "Depends: ${deps}"
@@ -167,60 +209,48 @@ deb_build() {
     echo "Description: ${summary}"
     printf '%s\n' "$desc" | fold -s -w 76 | sed 's/^/ /; s/^ $/ ./'
   } > "${root}/DEBIAN/control"
-  if [ -n "$stage" ]; then
-    cat > "${root}/DEBIAN/postinst" <<'EOF'
-#!/bin/sh
-# Seed the editable config files (shipped under etc.dist) where they are missing;
-# an existing one is the site's and is never overwritten.
+  if [ -n "$postinst" ]; then
+    printf '%s\n' "$postinst" > "${root}/DEBIAN/postinst"
+    chmod 0755 "${root}/DEBIAN/postinst"
+  fi
+  dpkg-deb --root-owner-group -Zxz --build "$root" \
+    "${OUT}/deb/${name}_${version}-1.${PKG_STAMP}_${arch}.deb" >/dev/null
+  echo "    built ${name}_${version}-1.${PKG_STAMP}_${arch}.deb"
+}
+
+# postinst snippets (Debian; on EL the build-time paths and groups are right)
+POSTINST_COMMON='#!/bin/sh
+# cert.pem points at the CA bundle of the distro the package was BUILT on;
+# re-point it at this system'"'"'s bundle (OpenSSL and curl both read it).
+set -e
+for b in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem; do
+  if [ -s "$b" ]; then ln -sfn "$b" /opt/ngm/php/openssl-3.5/cert.pem; break; fi
+done
+exit 0'
+
+POSTINST_PHP='#!/bin/sh
+# Seed the editable config (shipped under etc.dist) where it is missing; an
+# existing file is the site'"'"'s and is never overwritten. Debian has no group
+# "nobody" (it is "nogroup"), so a freshly seeded FPM pool gets that instead.
 set -e
 for dist in /opt/ngm/php/*/etc.dist; do
   [ -d "$dist" ] || continue
   etc="${dist%.dist}"
   (cd "$dist" && find . -type f) | while read -r f; do
-    [ -e "${etc}/${f}" ] || { mkdir -p "$(dirname "${etc}/${f}")"; cp -p "${dist}/${f}" "${etc}/${f}"; }
+    [ -e "${etc}/${f}" ] && continue
+    mkdir -p "$(dirname "${etc}/${f}")"
+    cp -p "${dist}/${f}" "${etc}/${f}"
+    if ! getent group nobody >/dev/null 2>&1 && getent group nogroup >/dev/null 2>&1; then
+      sed -i "s/^\(group[[:space:]]*=[[:space:]]*\)nobody[[:space:]]*$/\1nogroup/" "${etc}/${f}"
+    fi
   done
 done
-exit 0
-EOF
-    chmod 0755 "${root}/DEBIAN/postinst"
-  fi
-  dpkg-deb --root-owner-group -Zxz --build "$root" \
-    "${OUT}/${name}_${version}-1.${PKG_STAMP}${DEB_SUFFIX}_${arch}.deb" >/dev/null
-  echo "    built ${name}_${version}-1.${PKG_STAMP}${DEB_SUFFIX}_${arch}.deb"
-}
-
-# Debian dependencies of every ELF in the tree, from the distro's shlibs data.
-# The private OpenSSL/curl/libmcrypt resolve through RPATH and belong to no
-# Debian package; --ignore-missing-info leaves them out (ngm-php-common covers them).
-deb_shlibdeps() {
-  local root="$1" tmp="${WORK}/shlibs" out
-  local -a elfs libdirs=()
-  mapfile -t elfs < <(find "$root" -type f ! -path '*/DEBIAN/*' -exec sh -c \
-    'head -c4 "$1" | grep -q "ELF" && echo "$1"' _ {} \; )
-  [ "${#elfs[@]}" -gt 0 ] || return 0
-  for d in "${NGM_ROOT}"/openssl-3.5/lib64 "${NGM_ROOT}"/openssl-3.5/lib "${NGM_ROOT}"/curl-gnutls/lib "${NGM_ROOT}"/libmcrypt/lib; do
-    [ -d "$d" ] && libdirs+=("-l${d}")
-  done
-  rm -rf "$tmp"; mkdir -p "${tmp}/debian"
-  printf 'Source: ngm-php\n\nPackage: ngm-php\nArchitecture: any\n' > "${tmp}/debian/control"
-  out="$(cd "$tmp" && dpkg-shlibdeps -O --ignore-missing-info "${libdirs[@]}" "${elfs[@]}" 2>/dev/null)" || true
-  # Debian's own libssl3/libcurl4 (…t64 on 13) share our private libraries'
-  # sonames, so shlibs names them; the RPATH loads ours, so drop them.
-  sed -n 's/^shlibs:Depends=//p' <<<"$out" | tr ',' '\n' | sed 's/^ *//' \
-    | grep -vE '^lib(ssl3|curl4|curl3-gnutls|mcrypt4)(t64)?( |$)' | paste -sd, - | sed 's/,/, /g'
-}
-
-package() {
-  if [ "$FAMILY" = rpm ]; then rpm_build "$@"; else deb_build "$@"; fi
-}
+exit 0'
 
 # ── targets ───────────────────────────────────────────────────────────────────
 do_common() {
-  local stage="${WORK}/stage-common" existing
-  existing="$(find "$OUT" -maxdepth 1 -name "ngm-php-common[-_]${COMMON_VERSION}-*" -print -quit)"
+  local stage="${WORK}/stage-common" l src existing
   log "private OpenSSL ${OPENSSL_VERSION} + curl ${CURL_VERSION} + libmcrypt -> ${NGM_ROOT}"
-  # build.sh's own functions: same flags, pins and sha256 checks as a PHP build.
-  # A no-op when the cached prefix already holds the pinned versions.
   (
     # shellcheck disable=SC1091
     PHP_MINOR=7.1 source "${SRC}/build.sh"
@@ -230,26 +260,36 @@ do_common() {
     build_curl
     build_libmcrypt
   )
-  # The extracted source trees are spent once installed (a rerun skips the
-  # build); keep only the verified tarballs in the cache. Disk is small.
+  # spent source trees out of the cache; the verified tarballs stay
   find /build -mindepth 1 -maxdepth 1 -type d \
     \( -name 'openssl-*' -o -name 'curl-*' -o -name 'libmcrypt-*' \) -exec rm -rf {} +
+
+  log "bundling ${BUNDLE[*]} -> ${LIBDIR}"
+  mkdir -p "$LIBDIR"
+  for l in "${BUNDLE[@]}"; do
+    src="$(readlink -f "/usr/lib64/${l}")"
+    [ -f "$src" ] || die "bundled library ${l} not found in the build root"
+    install -m 0755 "$src" "${LIBDIR}/${l}"
+    # their own dependencies resolve to the bundle / private OpenSSL first
+    patchelf --set-rpath "${LIBDIR}:${NGM_ROOT}/openssl-3.5/lib64" "${LIBDIR}/${l}"
+  done
+
+  existing="$(find "${OUT}/rpm" -maxdepth 1 -name "ngm-php-common-${COMMON_VERSION}-*" -print -quit)"
   if [ -n "$existing" ]; then
     log "ngm-php-common ${COMMON_VERSION} already packaged ($(basename "$existing")); not repackaging"
     return
   fi
   mkdir -p "${stage}${NGM_ROOT}"
-  cp -a "${NGM_ROOT}/openssl-3.5" "${NGM_ROOT}/curl-gnutls" "${NGM_ROOT}/libmcrypt" "${stage}${NGM_ROOT}/"
-  # build-only bits stay out of the runtime package
+  cp -a "${NGM_ROOT}/openssl-3.5" "${NGM_ROOT}/curl-gnutls" "${NGM_ROOT}/libmcrypt" "$LIBDIR" "${stage}${NGM_ROOT}/"
   rm -rf "${stage}${NGM_ROOT}"/*/share/man "${stage}${NGM_ROOT}"/*/share/doc "${stage}${NGM_ROOT}"/*/ssl/misc
-  # static archives are build-only; libtool .la files too (and EL's rpmbuild
-  # deletes them from the buildroot itself, which would break the file list)
   find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
+
+  local summary desc
+  summary="NGM private OpenSSL 3.5, curl (GnuTLS), libmcrypt and bundled libraries for ngm-php"
+  desc="The OpenSSL ${OPENSSL_VERSION} LTS (default + legacy providers), curl ${CURL_VERSION} on GnuTLS and libmcrypt that every ngm-phpNN links privately, plus the libraries whose soname differs between distros (${BUNDLE[*]}), all under ${NGM_ROOT}. Nothing outside ${NGM_ROOT} uses them."
   log "packaging ngm-php-common ${COMMON_VERSION}"
-  package ngm-php-common "$COMMON_VERSION" \
-    "NGM private OpenSSL 3.5, curl (GnuTLS) and libmcrypt for the ngm-php runtimes" \
-    "The OpenSSL ${OPENSSL_VERSION} LTS (default + legacy providers), curl ${CURL_VERSION} built on GnuTLS, and libmcrypt that every ngm-phpNN runtime links privately, under ${NGM_ROOT}. Nothing outside ${NGM_ROOT} uses them." \
-    "$stage"
+  rpm_build ngm-php-common "$COMMON_VERSION" "$summary" "$desc" "$stage"
+  deb_build ngm-php-common "$COMMON_VERSION" "$summary" "$desc" "$stage" "$POSTINST_COMMON" "ca-certificates"
 }
 
 do_php() {
@@ -258,44 +298,42 @@ do_php() {
   case "$minor" in 5.*) sp=0 ;; esac
   log "building PHP ${minor} (build.sh) -> ${NGM_ROOT}/${minor}"
   rm -rf "${NGM_ROOT:?}/${minor}"
+  # RUNPATH -> the bundled libraries first (build.sh appends env LDFLAGS)
   FORCE=1 ENABLE_SNUFFLEUPAGUS="$sp" PHP_MINOR="$minor" NGM_ROOT="$NGM_ROOT" \
+  LDFLAGS="-Wl,-rpath,${LIBDIR}" \
     bash "${SRC}/build.sh"
   release="$("${NGM_ROOT}/${minor}/bin/php" -n -r 'echo PHP_VERSION;')"
+  patchelf --print-rpath "${NGM_ROOT}/${minor}/bin/php" | grep -q "${LIBDIR}" \
+    || die "php ${minor} was linked without ${LIBDIR} in its RUNPATH"
 
   stage="${WORK}/stage-php${nodot}"
   mkdir -p "${stage}${NGM_ROOT}"
   cp -a "${NGM_ROOT}/${minor}" "${stage}${NGM_ROOT}/"
   # Snuffleupagus ships as a module only: NGM renders its rules and enables it.
   rm -f "${stage}${NGM_ROOT}/${minor}/etc/conf.d/90-snuffleupagus.ini"
-  rm -rf "${stage}${NGM_ROOT}/${minor}/etc/snuffleupagus.d"
-  rm -rf "${stage}${NGM_ROOT}/${minor}/php/man"
+  rm -rf "${stage}${NGM_ROOT}/${minor}/etc/snuffleupagus.d" "${stage}${NGM_ROOT}/${minor}/php/man"
   find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
 
+  local summary desc
+  summary="NGM security-patched PHP ${release} (CLI, FPM, CGI) under ${NGM_ROOT}/${minor}"
+  desc="PHP ${release}, past php.net's end of life, with the CloudLinux EA4 security series and NGM's own patches (${HOMEPAGE}, ${COMMIT}). CLI, FPM and CGI with ionCube and OPcache, linked against ngm-php-common's private OpenSSL 3.5 and curl. Installs under ${NGM_ROOT}/${minor}, never into the system PHP."
   log "packaging ngm-php${nodot} ${release}"
-  local req
-  if [ "$FAMILY" = rpm ]; then req="ngm-php-common >= ${COMMON_VERSION}"; else req="ngm-php-common (>= ${COMMON_VERSION})"; fi
-  package "ngm-php${nodot}" "$release" \
-    "NGM security-patched PHP ${release} (CLI, FPM, CGI) under ${NGM_ROOT}/${minor}" \
-    "PHP ${release}, past php.net's end of life, with the CloudLinux EA4 security series and NGM's own patches (https://github.com/chrismfz/php, ${COMMIT}). CLI, FPM and CGI with ionCube and OPcache, linked against ngm-php-common's private OpenSSL 3.5 and curl. Installs under ${NGM_ROOT}/${minor}, never into the system PHP." \
-    "$stage" "$req"
-  # leave the next minor room on a small disk: the cached tarballs stay
+  rpm_build "ngm-php${nodot}" "$release" "$summary" "$desc" "$stage" "ngm-php-common >= ${COMMON_VERSION}"
+  deb_build "ngm-php${nodot}" "$release" "$summary" "$desc" "$stage" "$POSTINST_PHP" "ngm-php-common (>= ${COMMON_VERSION})"
   rm -rf /build/php-"${release}"
   find /build -mindepth 1 -maxdepth 1 -type d -name 'snuffleupagus-*' -exec rm -rf {} +
 }
 
 do_meta() {
-  local minors="${MINORS:?MINORS is required}" m nodot ver
+  local minors="${MINORS:?MINORS is required}" m ver summary desc
   local -a reqs=()
   ver="$(date -u +%Y.%m.%d)"
-  for m in $minors; do
-    nodot="${m//./}"
-    reqs+=("ngm-php${nodot}")
-  done
+  for m in $minors; do reqs+=("ngm-php${m//./}"); done
+  summary="NGM legacy PHP runtimes: every maintained ngm-phpNN"
+  desc="Installs every PHP runtime NGM maintains (${minors}) under ${NGM_ROOT}. A minor added later becomes a new dependency of this package, so a regular upgrade brings it in (on Debian: 'apt upgrade'; 'apt-get upgrade' never installs a new package)."
   log "packaging ngm-php ${ver} (${minors})"
-  package ngm-php "$ver" \
-    "NGM legacy PHP runtimes: every maintained ngm-phpNN" \
-    "Installs every PHP runtime NGM maintains (${minors}) under ${NGM_ROOT}. A minor added later becomes a new dependency of this package, so a regular upgrade brings it in. On Debian/Ubuntu use 'apt upgrade' (apt-get upgrade never installs a new dependency)." \
-    "" "${reqs[@]}"
+  rpm_build ngm-php "$ver" "$summary" "$desc" "" "${reqs[@]}"
+  deb_build ngm-php "$ver" "$summary" "$desc" "" "" "${reqs[@]}"
 }
 
 case "${1:-}" in

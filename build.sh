@@ -478,7 +478,12 @@ build_curl() {
     return
   fi
 
-  ca_bundle="$(find_ca_bundle)" || die "could not locate the system CA bundle."
+  find_ca_bundle >/dev/null || die "could not locate the system CA bundle."
+  # curl reads the CA bundle through the private OpenSSL's cert.pem symlink
+  # (provision_openssl_runtime_files points it at the system bundle), never a
+  # distro path baked in at build time: the same build then works on EL
+  # (/etc/pki/...) and Debian (/etc/ssl/...), where a package re-points it.
+  ca_bundle="${OPENSSL_PREFIX}/cert.pem"
   fetch "https://curl.se/download/curl-${CURL_VERSION}.tar.xz" "${BUILD_ROOT}/curl-${CURL_VERSION}.tar.xz"
   check_sha256 "${BUILD_ROOT}/curl-${CURL_VERSION}.tar.xz" "$CURL_SHA256" "curl-${CURL_VERSION}.tar.xz"
   rm -rf "${BUILD_ROOT}/curl-${CURL_VERSION}"
