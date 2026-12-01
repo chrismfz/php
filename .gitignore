@@ -21,3 +21,6 @@ build/
 
 # cPanel SCL packages built by deploy-cpanel.sh
 dist/
+
+# per-distro build caches of the packaging Makefile (packages go to dist/)
+.cache/
