@@ -176,37 +176,40 @@ OpenSSL 3.5, curl and libmcrypt. That makes it self-contained, but slow (about 1
 per minor). A single `ngm-php-deps` RPM, required by every `ngm-phpNN`, would build them
 once, the same way `/opt/ngm/php/` shares them outside cPanel.
 
-### C. Packages for dnf / apt (`make rpm`, `make deb`)
+### C. Packages for dnf / apt (`make release`, `make sync`)
 
-The `Makefile` builds every minor as a native package for **EL9, EL10, Debian 12 and
-Debian 13**, each inside a podman container of that distro (PHP links the distro's own
-libxml2, ICU, libzip…, so a package serves one distro release). Nothing is installed on
-the build host; per-distro builder images (base + `build.sh`'s own `install_deps`) and
-caches keep reruns fast.
+The `Makefile` packages every minor the cfm-edge way: **one build, inside an EL9
+container** (podman), packaged as **one .rpm and one .deb** that install on EL9, EL10,
+Debian 12 and Debian 13. EL9 has the oldest glibc of those, so its binaries run on all
+of them. Of the libraries PHP needs from the system, almost all have the same soname
+everywhere and stay the distro's (with the distro's security updates: libxml2, libpq,
+GnuTLS, …). The few that differ between EL9 and Debian 12 — libxcrypt, OpenLDAP + Cyrus
+SASL, tidy, libzip — are **bundled** into `/opt/ngm/php/lib` and found through RUNPATH.
+Those are frozen at build time: a fix in one of them reaches servers with our next
+release, not through apt/dnf. Nothing is installed on the build host.
 
 | package | what |
 |---|---|
 | `ngm-php` | metapackage: requires every `ngm-phpNN`. **Install this one**: a minor added later becomes a new dependency and arrives with the next `dnf upgrade` / `apt upgrade` (not `apt-get upgrade`, which never installs a new package) |
 | `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, ionCube, OPcache, the Snuffleupagus module (not enabled) |
-| `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS) and libmcrypt under `/opt/ngm/php`, shared by every minor; an OpenSSL bump is one package, not seven |
+| `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS), libmcrypt and the bundled libraries under `/opt/ngm/php`, shared by every minor |
 
-Versions: `ngm-phpNN` is the PHP release (`7.4.33-1.<YYYYMMDDHHMM>`), so every build is
-newer than the last; on Debian with `~deb12`/`~deb13` appended. Edited config survives an
-upgrade: `%config(noreplace)` on EL, and on Debian the defaults ship in `etc.dist/` and
-`postinst` copies only the missing ones (no dpkg conffile prompt for `apt -y`).
+The update loop, on the build host (devel9):
 
 ```sh
-make pkg DISTRO=el10 MINOR=7.4   # one minor on one distro (+ common + metapackage)
-make rpm                         # every minor, EL9 + EL10   -> dist/el9, dist/el10
-make deb                         # every minor, Debian 12+13 -> dist/deb12, dist/deb13
-make sync                        # -> repo.nixpal.com:~/packages/php/<distro>/
-make release                     # rpm + deb + SHA256SUMS + tag + GitHub release + sync
+git pull
+make release     # clean build of every minor -> dist/rpm + dist/deb, then make test, SHA256SUMS, git tag
+make sync        # -> repo.nixpal.com:~/packages/{rpm,deb}/, then ./repos-update.sh there publishes
 ```
 
-`make sync` uploads into a directory per distro, not into `~/packages/{rpm,deb}`, because
-the repo host publishes those into one `el/` repo and one apt dist, which suits a static
-binary but not a per-distro PHP. Publishing `~/packages/php/<distro>/` (one dnf repo per
-EL major, one apt codename per Debian release) is a step on the repo host.
+`make test` installs `dist/` on clean EL9, EL10, Debian 12 and 13 containers and checks
+every minor (no unresolved library, modules, ionCube, OpenSSL 3.5 + legacy provider,
+HTTPS through the OpenSSL stream and through curl, the bundled tidy/zip/crypt, `php-fpm
+-t`); `make sync` refuses a `dist/` that has not passed it. `make pkg MINOR=7.4` builds one
+minor for a quick look. Versions: `ngm-phpNN` is the PHP release plus the build time
+(`7.4.33-1.<YYYYMMDDHHMM>`), so every build is newer than the last. Edited config survives
+an upgrade: `%config(noreplace)` on EL; on Debian the defaults ship in `etc.dist/` and
+`postinst` copies only the missing ones (no dpkg conffile prompt for `apt -y`).
 
 ## Our own patches (`patches-local/<nn>/*.patch`)
 
