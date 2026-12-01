@@ -264,7 +264,7 @@ do_php() {
   rm -f "${stage}${NGM_ROOT}/${minor}/etc/conf.d/90-snuffleupagus.ini"
   rm -rf "${stage}${NGM_ROOT}/${minor}/etc/snuffleupagus.d"
   rm -rf "${stage}${NGM_ROOT}/${minor}/php/man"
-  find "${stage}${NGM_ROOT}" -name '*.la' -delete
+  find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
 
   log "packaging ngm-php${nodot} ${release}"
   local req
