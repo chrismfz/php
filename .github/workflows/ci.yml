@@ -23,9 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: bash -n
-        run: for f in *.sh; do bash -n "$f"; done
+        run: for f in *.sh packaging/linux/*.sh; do bash -n "$f"; done
       - name: shellcheck
-        run: shellcheck -S warning *.sh
+        run: shellcheck -S warning *.sh packaging/linux/*.sh
       - name: python tools compile
         run: python3 -m py_compile tools/*.py
 
