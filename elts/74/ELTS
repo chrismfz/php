@@ -1,0 +1,4 @@
+package	php7.4
+upstream	7.4.
+version	7.4.33-1+deb11u15
+pool_url	https://deb.freexian.com/extended-lts/pool/main/p/php7.4/

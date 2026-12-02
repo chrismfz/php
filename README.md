@@ -2,19 +2,19 @@
 
 > **This repo is `chrismfz/php`** (renamed from `chrismfz/php7`; GitHub redirects
 > the old url), the one home for every source-built legacy PHP: **5.3**, **5.6** and
-> **7.0–7.3**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
+> **7.0–7.4**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
 > `chrismfz/php56` source forks, which are archived.
 
-One builder for the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3** runtimes NGM
-compiles and runs past php.net's EOL. Neither Remi (EL starts at 7.4) nor — on
-EL — anyone else packages these, so NGM builds them from source into
+One builder for the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3 / 7.4** runtimes NGM
+compiles and runs past php.net's EOL. Neither Remi (EL starts at 7.4, and its 7.4 is
+as EOL as upstream's) nor — on EL — anyone else packages 5.3–7.3, so NGM builds them from source into
 `/opt/ngm/php/<minor>` and auto-discovers the result. On Debian these come from
 Sury; this tree is for the EL gap.
 
 This repo carries no PHP source, only:
 
 - **`build.sh`** — one version-parameterized builder
-  (`PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3`, default 7.3);
+  (`PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3|7.4`, default 7.3);
 - **`patches/<nn>/`** — the CloudLinux security series per minor;
 - **`patches-local/<nn>/`** — our hand-maintained overlay per minor;
 - **`ioncube/`** — the bundled ionCube loaders;
@@ -63,14 +63,14 @@ Debian/Ubuntu.
 | **A. Standalone** (any server, no NGM) | `/opt/ngm/php/<minor>` | you: CLI, PHP-FPM, your web server |
 | **B. cPanel** | an `ngm-phpNN` RPM under `/opt/ngm/ngm-phpNN` | WHM → MultiPHP Manager, next to `ea-phpNN` and `alt-phpNN` |
 
-The prefix is **`ngm-php`** (`ngm-php53` … `ngm-php73`). cPanel's own packages are
+The prefix is **`ngm-php`** (`ngm-php53` … `ngm-php74`). cPanel's own packages are
 `ea-php`, CloudLinux's are `alt-php`, and ours are `ngm-php`.
 
 ### A. Standalone (any EL or Debian server)
 
 ```sh
 git clone https://github.com/chrismfz/php.git && cd php
-sudo PHP_MINOR=7.3 ./build.sh          # or 5.3 | 5.6 | 7.0 | 7.1 | 7.2 (default 7.3)
+sudo PHP_MINOR=7.3 ./build.sh          # or 5.3 | 5.6 | 7.0 | 7.1 | 7.2 | 7.4 (default 7.3)
 ```
 
 This takes about 10–20 minutes per minor; the first one also builds the private
@@ -125,6 +125,12 @@ The default patch releases are the last of each line: **5.3.29, 5.6.40, 7.0.33, 
 
 ### B. cPanel & WHM (MultiPHP Manager)
 
+> **Superseded by the packages (C below).** An `ngm-phpNN` rpm from the repo registers
+> itself with cPanel when it finds `/usr/local/cpanel`, so `dnf install ngm-php` is the
+> whole cPanel install, and it replaces (Epoch 1) and re-registers the `ngm-phpNN` this
+> script built, carrying over cPanel's FPM pools and an edited `php.ini`. Kept until the
+> hosts that used it (titan) have moved over.
+
 Requirements: cPanel & WHM on **EL 9 or EL 10** x86_64 (AlmaLinux, Rocky, CloudLinux),
 run as root.
 
@@ -175,6 +181,67 @@ deploy: `/usr/local/cpanel/bin/rebuild_phpconf --available`.
 OpenSSL 3.5, curl and libmcrypt. That makes it self-contained, but slow (about 15–20 min
 per minor). A single `ngm-php-deps` RPM, required by every `ngm-phpNN`, would build them
 once, the same way `/opt/ngm/php/` shares them outside cPanel.
+
+### C. Packages for dnf / apt (`make release`, `make sync`)
+
+The `Makefile` packages every minor the cfm-edge way: **one build, inside an EL9
+container** (podman), packaged as **one .rpm and one .deb** that install on EL9, EL10,
+Debian 12 and Debian 13. EL9 has the oldest glibc of those, so its binaries run on all
+of them. Of the libraries PHP needs from the system, almost all have the same soname
+everywhere and stay the distro's (with the distro's security updates: libxml2, libpq,
+GnuTLS, …). The few that differ between EL9 and Debian 12 — libxcrypt, OpenLDAP + Cyrus
+SASL, tidy, libzip — are **bundled** into `/opt/ngm/php/lib` and found through RUNPATH.
+Those are frozen at build time: a fix in one of them reaches servers with our next
+release, not through apt/dnf. Nothing is installed on the build host.
+
+| package | what |
+|---|---|
+| `ngm-php` | metapackage: requires every `ngm-phpNN`. **Install this one**: a minor added later becomes a new dependency and arrives with the next `dnf upgrade` / `apt upgrade` (not `apt-get upgrade`, which never installs a new package) |
+| `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, ionCube, OPcache, the Snuffleupagus module (not enabled) |
+| `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS), libmcrypt and the bundled libraries under `/opt/ngm/php`, shared by every minor |
+
+Installing on a server:
+
+```sh
+dnf install ngm-php       # EL10; on EL9 first: dnf config-manager --set-enabled crb  (aspell lives there)
+apt install ngm-php       # Debian 12 / 13
+```
+
+**On cPanel** nothing else is needed: each `ngm-phpNN` registers itself (from `%posttrans`)
+as the vendor SCL `ngm-phpNN` — `/etc/scl/prefixes/ngm-phpNN` and a facade
+`/opt/ngm/ngm-phpNN/root/…` over `/opt/ngm/php/<minor>` — so it shows in **WHM →
+MultiPHP Manager** next to `ea-phpNN`; its `etc` is the runtime's, so cPanel's `php.ini`
+edits and FPM pools are what PHP reads. Removing a minor unregisters it. Without cPanel the
+script does nothing, so NGM-only servers get the same rpm. The rpms carry **Epoch 1**, so
+they replace the `ngm-phpNN` built by `deploy-cpanel.sh` (Epoch 0): the replacement carries
+cPanel's FPM pools and an edited `php.ini` (`.rpmsave`) into `/opt/ngm/php/<minor>/etc`
+and keeps the old `etc/` aside as `etc.pre-ngm-<time>`.
+
+Debian notes: the bundled (EL) OpenLDAP reads `/etc/openldap/ldap.conf`, which the
+package links to `/etc/ldap/ldap.conf`; its Cyrus SASL finds no Debian SASL plugins, so
+`ldap_sasl_bind()` mechanisms are unavailable there (simple binds and LDAPS work).
+
+The update loop, on the build host (devel9):
+
+```sh
+git pull
+make release     # clean build of every minor -> dist/rpm + dist/deb, then make test, SHA256SUMS, git tag
+make sync        # -> repo.nixpal.com:~/packages/{rpm,deb}/, then ./repos-update.sh there publishes
+```
+
+`make test` installs `dist/` on clean EL9, EL10, Debian 12 and 13 containers and checks
+every minor (no unresolved library, modules, ionCube, OpenSSL 3.5 + legacy provider,
+HTTPS through the OpenSSL stream and through curl, the bundled tidy/zip/crypt, `php-fpm
+-t`, and on EL the cPanel SCL registration against a stub cPanel); in a full build the
+`ngm-php` metapackage itself must install. `make sync` refuses a `dist/` that has not
+passed it. `make tag` finishes a release whose `dist/` is already tested (after a fix to
+the test alone) and refuses when the build inputs changed since `dist/` was built.
+Every `make release` refreshes the builder's packages (`dnf upgrade`) before copying the
+bundled libraries, so each release carries their current EL9 security fixes. `make pkg MINOR=7.4` builds one
+minor for a quick look. Versions: `ngm-phpNN` is the PHP release plus the build time
+(`7.4.33-1.<YYYYMMDDHHMM>`), so every build is newer than the last. Edited config survives
+an upgrade: `%config(noreplace)` on EL; on Debian the defaults ship in `etc.dist/` and
+`postinst` copies only the missing ones (no dpkg conffile prompt for `apt -y`).
 
 ## Our own patches (`patches-local/<nn>/*.patch`)
 
@@ -267,7 +334,7 @@ them alone:
   sources for **php5 (5.6), php7.0, php7.3 and php7.4**
   (`https://deb.freexian.com/extended-lts/pool/main/p/`), one Debian patch per
   fix, with the same speed (their PHP2SHELL upload is dated 2026-10-21, like
-  CloudLinux's). `elts/{56,70,73}/ELTS` records the upload we last looked at and
+  CloudLinux's). `elts/{56,70,73,74}/ELTS` records the upload we last looked at and
   `elts/<nn>/series` its patch list (its own directory: the CloudLinux importer
   regenerates `patches/<nn>/` from scratch); `check-deps.py` (check `elts`) reports a new one.
 - **`tools/elts-audit.py`** answers "what does ELTS fix that our tree lacks",
@@ -283,7 +350,7 @@ them alone:
   reached alt-php53/56/72 in 2026-10, while ea-php still lacked them in 2026-11).
   `check-deps.py` (check `altphp`) reports a new release and the CVEs it names that
   our patches do not; we then check our tree and port, as with ELTS.
-- **If EA4 closes:** keep the last series; take new fixes from ELTS for 5.6/7.0/7.3
+- **If EA4 closes:** keep the last series; take new fixes from ELTS for 5.6/7.0/7.3/7.4
   (the audit says which apply as-is), port them to 7.1/7.2 and 5.3 the same way, and
   carry them as `patches-local/<nn>/CVE-*.patch` with the usual header. Upstream's
   own security commits (php-src 8.x branches, GHSA advisories) stay the last resort,
@@ -299,6 +366,7 @@ adopting its MISSING fixes is the next step (its own reviewed change).
 
 | minor | default release | patches | notes |
 |------|-----------------|---------|-------|
+| 7.4  | 7.4.33          | ✅ 59 series + 3 local (58 CVEs) | **built & verified on Ubuntu 24.04** (ionCube 15.5, OPcache, hardening, the three OpenSSL suites); phpt vs pristine+OpenSSL-3-compat: 105 → 117 failures, the 12 new all explained (8 session upload-progress tests and bug45392: CVE-2026-109618/9 disables the callback and `_exit()`s on OOM by design, as on 5.6–7.3; 3 GHSA-hgf5 tests the series adds need DNS); EL host build pending; sha256 pinned |
 | 7.3  | 7.3.33          | ✅ 76 series + 1 local (35 CVEs) | **built & verified** (ionCube, OPcache); sha256 pinned |
 | 7.2  | 7.2.34          | ✅ 82 series + 1 local (35 CVEs) | **built & verified**; sha256 pinned; no `ext/mcrypt` |
 | 7.1  | 7.1.33          | ✅ 127 series + 1 local (39 CVEs) | **built & verified**; sha256 pinned; `ext/mcrypt` present (deprecated) |

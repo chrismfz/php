@@ -4,14 +4,14 @@
 
 > **This repo is `chrismfz/php`** (renamed from `chrismfz/php7`; GitHub redirects
 > the old url), the one home for every source-built legacy PHP: **5.3**, **5.6** and
-> **7.0–7.3**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
+> **7.0–7.4**. 5.3 and 5.6 moved in from the retired `chrismfz/php53` /
 > `chrismfz/php56` source forks, which are archived.
 
-This repository builds the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3** runtimes
+This repository builds the end-of-life **PHP 5.3 / 5.6 / 7.0 / 7.1 / 7.2 / 7.3 / 7.4** runtimes
 for NGM, security-patched and kept buildable on current Linux, past upstream EOL.
 
 It carries **no PHP source**. One version-parameterised builder (`build.sh`, pick
-the minor with `PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3`) fetches the **pristine php.net
+the minor with `PHP_MINOR=5.3|5.6|7.0|7.1|7.2|7.3|7.4`) fetches the **pristine php.net
 release tarball** and applies a CloudLinux-derived patch series on top. That is the
 only sane way to serve many minors from one repo, and it mirrors how CloudLinux's
 own SRPM is shaped.
@@ -92,7 +92,7 @@ OpenSSL configuration handling changes; and `php-fpm -t`. `test-openssl35.sh`,
 run at the end of `build.sh` for every minor.
 
 Backport sources: CloudLinux EA4 is the imported series (`patches/<nn>/`,
-machine-owned); Freexian ELTS is watched (`elts/{56,70,73}/ELTS` +
+machine-owned); Freexian ELTS is watched (`elts/{56,70,73,74}/ELTS` +
 `series`, its own directory because the importer rmtree()s `patches/<nn>/`; check `elts` in `check-deps.py`) and audited with
 `tools/elts-audit.py` (PRESENT/MISSING/LOOK by dry-run against our patched tree,
 never by name). A fix adopted from ELTS goes to `patches-local/<nn>/` with the usual

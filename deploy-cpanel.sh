@@ -4,7 +4,7 @@
 # and alt-phpNN (CloudLinux) as ngm-phpNN:
 #
 #   sudo PHP_MINOR=7.3 ./deploy-cpanel.sh        # or: ./deploy-cpanel.sh --minor 7.3
-#   for m in 5.3 5.6 7.0 7.1 7.2 7.3; do sudo PHP_MINOR=$m ./deploy-cpanel.sh; done
+#   for m in 5.3 5.6 7.0 7.1 7.2 7.3 7.4; do sudo PHP_MINOR=$m ./deploy-cpanel.sh; done
 #
 # Produces one native RPM per minor for the current EL major release, e.g.:
 #   ngm-php73-7.3.33-<release>.el9.x86_64.rpm
@@ -24,7 +24,7 @@ PHP_MINOR="${PHP_MINOR:-5.6}"
 MODE="deploy"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --minor) [ $# -ge 2 ] || { printf 'ERROR: --minor needs a value (5.3|5.6|7.0|7.1|7.2|7.3)\n' >&2; exit 2; }
+    --minor) [ $# -ge 2 ] || { printf 'ERROR: --minor needs a value (5.3|5.6|7.0|7.1|7.2|7.3|7.4)\n' >&2; exit 2; }
              PHP_MINOR="$2"; shift ;;
     --minor=*) PHP_MINOR="${1#--minor=}" ;;
     --rpm-only) MODE="rpm-only" ;;
@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
       cat <<USAGE
 Usage: [PHP_MINOR=X.Y] $0 [--minor X.Y] [--rpm-only|--verify-only]
 
-  --minor X.Y    PHP minor to package: 5.3, 5.6, 7.0, 7.1, 7.2 or 7.3 (default 5.6).
+  --minor X.Y    PHP minor to package: 5.3, 5.6, 7.0, 7.1, 7.2, 7.3 or 7.4 (default 5.6).
                  It is registered with cPanel as ngm-phpNN (e.g. ngm-php73).
   --minor all    Every minor in turn; one failing does not stop the others, and a
                  pass/fail table is printed at the end (exit 1 if any failed).
@@ -56,7 +56,7 @@ if [ "$PHP_MINOR" = "all" ]; then
   log_dir="${LOG_DIR:-/root/ngm-deploy-logs}"
   mkdir -p "$log_dir"
   results=() failed=0
-  for m in 5.3 5.6 7.0 7.1 7.2 7.3; do
+  for m in 5.3 5.6 7.0 7.1 7.2 7.3 7.4; do
     printf '\033[1;34m==>\033[0m ngm-php%s: %s/ngm-php%s.log\n' "${m//./}" "$log_dir" "${m//./}"
     if bash "${REPO_DIR}/deploy-cpanel.sh" --minor "$m" "${mode_args[@]}" > "${log_dir}/ngm-php${m//./}.log" 2>&1; then
       results+=("ngm-php${m//./}  OK")
@@ -72,7 +72,7 @@ fi
 # build.sh is the one source of truth for what a minor is (release, mcrypt).
 # Sourcing it runs nothing (its main is guarded); an unsupported minor exits 2.
 BUILD_FACTS="$(PHP_MINOR="$PHP_MINOR" bash -c 'source "$1/build.sh" >/dev/null && printf "%s %s\n" "$PHP_RELEASE" "$USE_MCRYPT"' _ "$REPO_DIR")" \
-  || { printf 'ERROR: unsupported PHP minor %s (expected 5.3|5.6|7.0|7.1|7.2|7.3)\n' "$PHP_MINOR" >&2; exit 2; }
+  || { printf 'ERROR: unsupported PHP minor %s (expected 5.3|5.6|7.0|7.1|7.2|7.3|7.4)\n' "$PHP_MINOR" >&2; exit 2; }
 read -r PHP_RELEASE USE_MCRYPT <<<"$BUILD_FACTS"
 PHP_SERIES="$PHP_MINOR"
 PHP_NODOT="${PHP_MINOR//./}"
