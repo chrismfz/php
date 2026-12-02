@@ -125,6 +125,12 @@ The default patch releases are the last of each line: **5.3.29, 5.6.40, 7.0.33, 
 
 ### B. cPanel & WHM (MultiPHP Manager)
 
+> **Superseded by the packages (C below).** An `ngm-phpNN` rpm from the repo registers
+> itself with cPanel when it finds `/usr/local/cpanel`, so `dnf install ngm-php` is the
+> whole cPanel install, and it replaces (Epoch 1) and re-registers the `ngm-phpNN` this
+> script built, carrying over cPanel's FPM pools and an edited `php.ini`. Kept until the
+> hosts that used it (titan) have moved over.
+
 Requirements: cPanel & WHM on **EL 9 or EL 10** x86_64 (AlmaLinux, Rocky, CloudLinux),
 run as root.
 
@@ -194,6 +200,27 @@ release, not through apt/dnf. Nothing is installed on the build host.
 | `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, ionCube, OPcache, the Snuffleupagus module (not enabled) |
 | `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS), libmcrypt and the bundled libraries under `/opt/ngm/php`, shared by every minor |
 
+Installing on a server:
+
+```sh
+dnf install ngm-php       # EL10; on EL9 first: dnf config-manager --set-enabled crb  (aspell lives there)
+apt install ngm-php       # Debian 12 / 13
+```
+
+**On cPanel** nothing else is needed: each `ngm-phpNN` registers itself (from `%posttrans`)
+as the vendor SCL `ngm-phpNN` — `/etc/scl/prefixes/ngm-phpNN` and a facade
+`/opt/ngm/ngm-phpNN/root/…` over `/opt/ngm/php/<minor>` — so it shows in **WHM →
+MultiPHP Manager** next to `ea-phpNN`; its `etc` is the runtime's, so cPanel's `php.ini`
+edits and FPM pools are what PHP reads. Removing a minor unregisters it. Without cPanel the
+script does nothing, so NGM-only servers get the same rpm. The rpms carry **Epoch 1**, so
+they replace the `ngm-phpNN` built by `deploy-cpanel.sh` (Epoch 0): the replacement carries
+cPanel's FPM pools and an edited `php.ini` (`.rpmsave`) into `/opt/ngm/php/<minor>/etc`
+and keeps the old `etc/` aside as `etc.pre-ngm-<time>`.
+
+Debian notes: the bundled (EL) OpenLDAP reads `/etc/openldap/ldap.conf`, which the
+package links to `/etc/ldap/ldap.conf`; its Cyrus SASL finds no Debian SASL plugins, so
+`ldap_sasl_bind()` mechanisms are unavailable there (simple binds and LDAPS work).
+
 The update loop, on the build host (devel9):
 
 ```sh
@@ -205,7 +232,12 @@ make sync        # -> repo.nixpal.com:~/packages/{rpm,deb}/, then ./repos-update
 `make test` installs `dist/` on clean EL9, EL10, Debian 12 and 13 containers and checks
 every minor (no unresolved library, modules, ionCube, OpenSSL 3.5 + legacy provider,
 HTTPS through the OpenSSL stream and through curl, the bundled tidy/zip/crypt, `php-fpm
--t`); `make sync` refuses a `dist/` that has not passed it. `make pkg MINOR=7.4` builds one
+-t`, and on EL the cPanel SCL registration against a stub cPanel); in a full build the
+`ngm-php` metapackage itself must install. `make sync` refuses a `dist/` that has not
+passed it. `make tag` finishes a release whose `dist/` is already tested (after a fix to
+the test alone) and refuses when the build inputs changed since `dist/` was built.
+Every `make release` refreshes the builder's packages (`dnf upgrade`) before copying the
+bundled libraries, so each release carries their current EL9 security fixes. `make pkg MINOR=7.4` builds one
 minor for a quick look. Versions: `ngm-phpNN` is the PHP release plus the build time
 (`7.4.33-1.<YYYYMMDDHHMM>`), so every build is newer than the last. Edited config survives
 an upgrade: `%config(noreplace)` on EL; on Debian the defaults ship in `etc.dist/` and

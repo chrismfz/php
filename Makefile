@@ -34,6 +34,11 @@ override PKG_STAMP := $(PKG_STAMP)
 export PKG_STAMP
 REL_DATE      := $(shell date -u +%Y.%m.%d)
 
+# what shapes the packaged binaries (release: must be committed; tag: must not
+# have changed since dist/ was built). Tests and docs are left out on purpose.
+BUILD_INPUTS  := build.sh patches patches-local ioncube Makefile \
+                 packaging/linux/mkpkg.sh packaging/linux/cpanel-scl.sh
+
 DIST_DIR      := dist
 CACHE_DIR     := .cache
 
@@ -122,7 +127,7 @@ checksums: ## dist/SHA256SUMS over every package
 # release: a clean dist/, every package from THIS commit, tested, checksummed,
 # and the commit tagged (packages ship through `make sync`, as with cfm).
 release: ## Clean build of every minor + test + SHA256SUMS + git tag
-	@[ -z "$$(git status --porcelain -- build.sh patches patches-local ioncube packaging Makefile)" ] || \
+	@[ -z "$$(git status --porcelain -- $(BUILD_INPUTS) packaging/linux/smoke.sh test-openssl35*.sh)" ] || \
 	  { echo "❌ uncommitted changes in build inputs: a release must match a commit"; exit 1; }
 	rm -rf $(DIST_DIR)
 	$(MAKE) --no-print-directory packages
@@ -134,7 +139,11 @@ release: ## Clean build of every minor + test + SHA256SUMS + git tag
 tag: ## SHA256SUMS + git tag for an already built and tested dist/
 	@[ -f $(DIST_DIR)/.tested ] && [ -z "$$(find $(DIST_DIR)/rpm $(DIST_DIR)/deb -newer $(DIST_DIR)/.tested -type f)" ] || \
 	  { echo "❌ dist/ is not tested (or changed since): make test first"; exit 1; }
-	$(MAKE) --no-print-directory checksums
+	@[ -s $(DIST_DIR)/BUILT_FROM ] || { echo "❌ $(DIST_DIR)/BUILT_FROM missing: these packages predate it, rebuild"; exit 1; }
+	@for c in $$(cat $(DIST_DIR)/BUILT_FROM); do \
+	  git diff --quiet "$$c" HEAD -- $(BUILD_INPUTS) || \
+	    { echo "❌ dist/ was built from $$c, and its build inputs changed since: rebuild before tagging"; exit 1; }; \
+	done
 	@stamp="$$(ls $(DIST_DIR)/rpm | sed -n 's/^ngm-php-common-.*-1\.\([0-9]\{12\}\)\..*/\1/p' | head -1)"; \
 	tag="pkg-$(REL_DATE)-$${stamp:-$(PKG_STAMP)}"; \
 	git tag -a "$$tag" -m "ngm-php packages $${stamp} ($(MINORS))" && \

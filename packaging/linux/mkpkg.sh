@@ -104,6 +104,8 @@ system_needs() {
 
 # ── rpm ───────────────────────────────────────────────────────────────────────
 # rpm_build <name> <version> <summary> <description> <stage> <requires…>
+# RPM_EPOCH and RPM_SCRIPTLETS (spec text), when set, go into the spec.
+RPM_EPOCH="" RPM_SCRIPTLETS=""
 rpm_build() {
   local name="$1" version="$2" summary="$3" desc="$4" stage="$5"; shift 5
   local top="${WORK}/rpm-${name}" spec list req date
@@ -141,7 +143,8 @@ rpm_build() {
 Name:           ${name}
 Version:        ${version}
 Release:        1.${PKG_STAMP}
-Summary:        ${summary}
+${RPM_EPOCH:+Epoch:          ${RPM_EPOCH}
+}Summary:        ${summary}
 License:        PHP-3.01 AND Apache-2.0 AND curl
 URL:            ${HOMEPAGE}
 EOF
@@ -157,6 +160,7 @@ mkdir -p %{buildroot}
 EOF
     [ -n "$stage" ] && echo "cp -a ${stage}/. %{buildroot}/"
     echo
+    [ -n "$RPM_SCRIPTLETS" ] && printf '%s\n\n' "$RPM_SCRIPTLETS"
     echo "%files"
     if [ -n "$stage" ]; then echo "%defattr(-,root,root,-)"; cat "$list"; fi
     cat <<EOF
@@ -168,7 +172,21 @@ EOF
   } > "$spec"
   SOURCE_DATE_EPOCH="$(date -u +%s)" rpmbuild --quiet \
     --define "_topdir ${top}" --define "_binary_payload w9.gzdio" -bb "$spec"
+  prune_older rpm "$name"
   find "${top}/RPMS" -name '*.rpm' -exec cp -f {} "${OUT}/rpm/" \; -exec basename {} \; | sed 's/^/    built /'
+}
+
+# prune_older rpm|deb <name>: drop earlier builds of <name> from OUT, so dist/
+# never holds two builds of one package (tests glob it, sync uploads it all)
+prune_older() {
+  local kind="$1" name="$2" f n
+  for f in "${OUT}/${kind}/${name}"[-_]*."${kind}"; do
+    [ -e "$f" ] || continue
+    case "$f" in *"1.${PKG_STAMP}"[._]*) continue ;; esac
+    if [ "$kind" = rpm ]; then n="$(rpm -qp --qf '%{NAME}' "$f" 2>/dev/null)"; else n="$(dpkg-deb -f "$f" Package 2>/dev/null)"; fi
+    [ "$n" = "$name" ] && rm -f "$f" && echo "    dropped older $(basename "$f")"
+  done
+  return 0
 }
 
 # ── deb ───────────────────────────────────────────────────────────────────────
@@ -178,6 +196,7 @@ EOF
 # postinst copies each only where it is missing (the rpm's %config(noreplace)).
 deb_build() {
   local name="$1" version="$2" summary="$3" desc="$4" stage="$5" postinst="$6"; shift 6
+  local postrm="${DEB_POSTRM:-}"
   local root="${WORK}/deb-${name}" deps="" arch=amd64 d f s
   rm -rf "$root"; mkdir -p "${root}/DEBIAN"
   if [ -n "$stage" ]; then
@@ -190,6 +209,9 @@ deb_build() {
         mv "${d}/${f}" "${d}.dist/${f}"
       done
     done
+    # cert.pem points at the BUILD host's CA bundle path; on Debian postinst
+    # creates it instead, so dpkg never restores a dangling one on upgrade
+    rm -f "${root}${NGM_ROOT}/openssl-3.5/cert.pem"
     for s in $(system_needs "$root"); do
       [ -n "${DEB_PKG[$s]:-}" ] || die "${name}: needs ${s} from the system, and DEB_PKG does not map it (check it exists on Debian 12 and 13, else BUNDLE it)"
       case ", ${deps}, " in *", ${DEB_PKG[$s]}, "*) ;; *) deps="${deps:+${deps}, }${DEB_PKG[$s]}" ;; esac
@@ -214,6 +236,11 @@ deb_build() {
     printf '%s\n' "$postinst" > "${root}/DEBIAN/postinst"
     chmod 0755 "${root}/DEBIAN/postinst"
   fi
+  if [ -n "$postrm" ]; then
+    printf '%s\n' "$postrm" > "${root}/DEBIAN/postrm"
+    chmod 0755 "${root}/DEBIAN/postrm"
+  fi
+  prune_older deb "$name"
   dpkg-deb --root-owner-group -Zxz --build "$root" \
     "${OUT}/deb/${name}_${version}-1.${PKG_STAMP}_${arch}.deb" >/dev/null
   echo "    built ${name}_${version}-1.${PKG_STAMP}_${arch}.deb"
@@ -221,12 +248,28 @@ deb_build() {
 
 # postinst snippets (Debian; on EL the build-time paths and groups are right)
 POSTINST_COMMON='#!/bin/sh
-# cert.pem points at the CA bundle of the distro the package was BUILT on;
-# re-point it at this system'"'"'s bundle (OpenSSL and curl both read it).
+# The private OpenSSL (and curl through it) reads its CA bundle from
+# /opt/ngm/php/openssl-3.5/cert.pem: point it at this system'"'"'s bundle.
+# The bundled (EL) OpenLDAP reads /etc/openldap/ldap.conf; Debian keeps it at
+# /etc/ldap/ldap.conf, so link it there when nothing else owns that path.
 set -e
 for b in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem; do
   if [ -s "$b" ]; then ln -sfn "$b" /opt/ngm/php/openssl-3.5/cert.pem; break; fi
 done
+if [ -e /etc/ldap/ldap.conf ] && [ ! -e /etc/openldap/ldap.conf ] && [ ! -L /etc/openldap/ldap.conf ]; then
+  mkdir -p /etc/openldap
+  ln -s ../ldap/ldap.conf /etc/openldap/ldap.conf
+fi
+exit 0'
+
+POSTRM_COMMON='#!/bin/sh
+# purge: what postinst created (dpkg does not own it)
+set -e
+if [ "$1" = purge ]; then
+  rm -f /opt/ngm/php/openssl-3.5/cert.pem
+  [ "$(readlink /etc/openldap/ldap.conf 2>/dev/null)" = ../ldap/ldap.conf ] && rm -f /etc/openldap/ldap.conf
+  rmdir /etc/openldap 2>/dev/null || true
+fi
 exit 0'
 
 POSTINST_PHP='#!/bin/sh
@@ -265,6 +308,10 @@ do_common() {
   find /build -mindepth 1 -maxdepth 1 -type d \
     \( -name 'openssl-*' -o -name 'curl-*' -o -name 'libmcrypt-*' \) -exec rm -rf {} +
 
+  # The bundled libraries ship as copies: take them from an UP-TO-DATE build
+  # root every time, or a cached builder image would freeze them forever.
+  log "refreshing the build root (dnf upgrade) before bundling"
+  dnf -y -q upgrade >/dev/null
   log "bundling ${BUNDLE[*]} -> ${LIBDIR}"
   mkdir -p "$LIBDIR"
   for l in "${BUNDLE[@]}"; do
@@ -275,9 +322,10 @@ do_common() {
     patchelf --set-rpath "${LIBDIR}:${NGM_ROOT}/openssl-3.5/lib64" "${LIBDIR}/${l}"
   done
 
-  existing="$(find "${OUT}/rpm" -maxdepth 1 -name "ngm-php-common-${COMMON_VERSION}-*" -print -quit)"
+  # once per run (PKG_STAMP): a later run repackages, so changes reach it
+  existing="$(find "${OUT}/rpm" -maxdepth 1 -name "ngm-php-common-${COMMON_VERSION}-1.${PKG_STAMP}.*" -print -quit)"
   if [ -n "$existing" ]; then
-    log "ngm-php-common ${COMMON_VERSION} already packaged ($(basename "$existing")); not repackaging"
+    log "ngm-php-common ${COMMON_VERSION} already packaged in this run ($(basename "$existing"))"
     return
   fi
   mkdir -p "${stage}${NGM_ROOT}"
@@ -293,7 +341,7 @@ do_common() {
   desc="The OpenSSL ${OPENSSL_VERSION} LTS (default + legacy providers), curl ${CURL_VERSION} on GnuTLS and libmcrypt that every ngm-phpNN links privately, plus the libraries whose soname differs between distros (${BUNDLE[*]}), all under ${NGM_ROOT}. Nothing outside ${NGM_ROOT} uses them."
   log "packaging ngm-php-common ${COMMON_VERSION}"
   rpm_build ngm-php-common "$COMMON_VERSION" "$summary" "$desc" "$stage"
-  deb_build ngm-php-common "$COMMON_VERSION" "$summary" "$desc" "$stage" "$POSTINST_COMMON" "ca-certificates"
+  DEB_POSTRM="$POSTRM_COMMON" deb_build ngm-php-common "$COMMON_VERSION" "$summary" "$desc" "$stage" "$POSTINST_COMMON" "ca-certificates"
 }
 
 do_php() {
@@ -317,13 +365,27 @@ do_php() {
   rm -f "${stage}${NGM_ROOT}/${minor}/etc/conf.d/90-snuffleupagus.ini"
   rm -rf "${stage}${NGM_ROOT}/${minor}/etc/snuffleupagus.d" "${stage}${NGM_ROOT}/${minor}/php/man"
   find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
+  # cPanel registration (a no-op without cPanel); the rpm's scriptlets run it
+  install -D -m 0755 "${SRC}/packaging/linux/cpanel-scl.sh" "${stage}${NGM_ROOT}/${minor}/ngm/cpanel-scl.sh"
 
   local summary desc
   summary="NGM security-patched PHP ${release} (CLI, FPM, CGI) under ${NGM_ROOT}/${minor}"
   desc="PHP ${release}, past php.net's end of life, with the CloudLinux EA4 security series and NGM's own patches (${HOMEPAGE}, ${COMMIT}). CLI, FPM and CGI with ionCube and OPcache, linked against ngm-php-common's private OpenSSL 3.5 and curl. Installs under ${NGM_ROOT}/${minor}, never into the system PHP."
   log "packaging ngm-php${nodot} ${release}"
+  # Epoch 1: always newer than the ngm-phpNN rpms deploy-cpanel.sh built on
+  # cPanel hosts (Epoch 0), which this package replaces and re-registers.
+  # %posttrans, not %post: when it replaces one of those, the old package's
+  # removal (same transaction) deletes the old SCL files after %post would run.
+  RPM_EPOCH=1 RPM_SCRIPTLETS="%posttrans
+${NGM_ROOT}/${minor}/ngm/cpanel-scl.sh register ${minor} || :
+
+%preun
+if [ \$1 -eq 0 ]; then ${NGM_ROOT}/${minor}/ngm/cpanel-scl.sh unregister ${minor} || :; fi" \
   rpm_build "ngm-php${nodot}" "$release" "$summary" "$desc" "$stage" "ngm-php-common >= ${COMMON_VERSION}"
   deb_build "ngm-php${nodot}" "$release" "$summary" "$desc" "$stage" "$POSTINST_PHP" "ngm-php-common (>= ${COMMON_VERSION})"
+  # which commit each package came from (make tag checks it against HEAD)
+  git -C "$SRC" rev-parse HEAD >> "${OUT}/BUILT_FROM" 2>/dev/null || true
+  sort -u -o "${OUT}/BUILT_FROM" "${OUT}/BUILT_FROM" 2>/dev/null || true
   rm -rf /build/php-"${release}"
   find /build -mindepth 1 -maxdepth 1 -type d -name 'snuffleupagus-*' -exec rm -rf {} +
 }
