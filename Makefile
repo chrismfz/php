@@ -12,6 +12,7 @@
 #   make pkg MINOR=7.4         one minor (+ ngm-php-common + ngm-php)
 #   make test                  install them on clean EL9/EL10/Debian 12/13 + smoke
 #   make release               packages + test + SHA256SUMS + git tag
+#   make tag                   the last step alone, for an already tested dist/
 #   make sync                  upload to repo.nixpal.com, like cfm (rpm/, deb/)
 #
 # Packages: ngm-php (metapackage: install this one), ngm-phpNN per minor,
@@ -32,7 +33,6 @@ PKG_STAMP     ?= $(shell date -u +%Y%m%d%H%M)
 override PKG_STAMP := $(PKG_STAMP)
 export PKG_STAMP
 REL_DATE      := $(shell date -u +%Y.%m.%d)
-TAG           ?= pkg-$(REL_DATE)-$(PKG_STAMP)
 
 DIST_DIR      := dist
 CACHE_DIR     := .cache
@@ -63,7 +63,7 @@ define run_mkpkg
 	  $(2) $(BUILDER) bash /src/packaging/linux/mkpkg.sh $(1)
 endef
 
-.PHONY: help image pkg packages rpm deb test release checksums sync clean distclean
+.PHONY: help image pkg packages rpm deb test release tag checksums sync clean distclean
 
 help: ## Show this help
 	@echo ""
@@ -127,9 +127,18 @@ release: ## Clean build of every minor + test + SHA256SUMS + git tag
 	rm -rf $(DIST_DIR)
 	$(MAKE) --no-print-directory packages
 	$(MAKE) --no-print-directory test
+	$(MAKE) --no-print-directory tag
+
+# tag: finish a release whose dist/ is already built and tested (e.g. after a
+# test-only fix): SHA256SUMS + tag the commit + push the tag.
+tag: ## SHA256SUMS + git tag for an already built and tested dist/
+	@[ -f $(DIST_DIR)/.tested ] && [ -z "$$(find $(DIST_DIR)/rpm $(DIST_DIR)/deb -newer $(DIST_DIR)/.tested -type f)" ] || \
+	  { echo "❌ dist/ is not tested (or changed since): make test first"; exit 1; }
 	$(MAKE) --no-print-directory checksums
-	@git tag -a "$(TAG)" -m "ngm-php packages $(PKG_STAMP) ($(MINORS))" && \
-	  { git push -q origin "$(TAG)" && echo "🏷  $(TAG) pushed" || echo "⚠️  tag $(TAG) is local: git push origin $(TAG)"; }
+	@stamp="$$(ls $(DIST_DIR)/rpm | sed -n 's/^ngm-php-common-.*-1\.\([0-9]\{12\}\)\..*/\1/p' | head -1)"; \
+	tag="pkg-$(REL_DATE)-$${stamp:-$(PKG_STAMP)}"; \
+	git tag -a "$$tag" -m "ngm-php packages $${stamp} ($(MINORS))" && \
+	  { git push -q origin "$$tag" && echo "🏷  $$tag pushed" || echo "⚠️  tag $$tag is local: git push origin $$tag"; }
 
 # Into the same upload dirs as cfm: the repo host's repos-update.sh signs the
 # rpms into el/ and puts the newest .deb of each package into the apt repo.

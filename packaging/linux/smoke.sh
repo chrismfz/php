@@ -34,7 +34,8 @@ else
 fi
 ok "installed ${#pkgs[@]} packages on ${PRETTY_NAME}"
 
-ctx='stream_context_create(["http"=>["protocol_version"=>1.1,"header"=>"Connection: close"]])'
+# PHP snippets must parse on 5.3: array() not [], no password_hash() (5.5+)
+ctx='stream_context_create(array("http"=>array("protocol_version"=>1.1,"header"=>"Connection: close")))'
 for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   m="${P##*/}"
   php="${P}/bin/php"
@@ -55,7 +56,7 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   "$php" -r "exit(strlen(file_get_contents('https://www.php.net/', false, ${ctx})) > 0 ? 0 : 1);" || fail "${m}: HTTPS via the OpenSSL stream"
   "$php" -r '$c=curl_init("https://www.php.net/"); curl_setopt($c,CURLOPT_RETURNTRANSFER,1); curl_setopt($c,CURLOPT_TIMEOUT,20); exit(curl_exec($c)===false ? 1 : 0);' || fail "${m}: HTTPS via curl/GnuTLS (CA bundle?)"
   ok "HTTPS: OpenSSL stream + curl"
-  "$php" -r 'tidy_parse_string("<p>x"); $z=new ZipArchive; $f=tempnam("/tmp","z"); $z->open($f, ZipArchive::OVERWRITE); $z->addFromString("a","b"); $z->close(); exit(password_verify("x", password_hash("x", PASSWORD_DEFAULT)) && strlen(crypt("x","\$6\$salt")) > 20 ? 0 : 1);' \
+  "$php" -r 'tidy_parse_string("<p>x"); $z=new ZipArchive; $f=tempnam("/tmp","z"); $z->open($f, ZipArchive::OVERWRITE); $z->addFromString("a","b"); $z->close(); $ok = strlen(crypt("x","\$6\$salt")) > 20; if (function_exists("password_hash")) $ok = $ok && password_verify("x", password_hash("x", PASSWORD_DEFAULT)); exit($ok ? 0 : 1);' \
     || fail "${m}: bundled libraries (tidy / zip / crypt)"
   ok "bundled tidy, zip, crypt"
   "${P}/sbin/php-fpm" -t >/dev/null 2>&1 || { "${P}/sbin/php-fpm" -t; fail "${m}: php-fpm -t"; }
