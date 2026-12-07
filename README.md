@@ -374,7 +374,7 @@ adopting its MISSING fixes is the next step (its own reviewed change).
 
 All four were built & verified on AlmaLinux 10 against the private **OpenSSL 3.5.8**,
 GnuTLS libcurl 8.21.0, ionCube 15.5 and Zend OPcache. The pins have since moved to
-OpenSSL 3.5.9 + Snuffleupagus 0.14.0 and the 2026-10-23 CloudLinux refresh below;
+OpenSSL 3.5.10 + Snuffleupagus 0.14.0 and the 2026-10-23 CloudLinux refresh below;
 those are apply-verified on the pristine tarballs, host build pending. Every
 dependency tarball (OpenSSL / curl / libmcrypt) and every PHP release is now
 **sha256-pinned and verified at build time**.
