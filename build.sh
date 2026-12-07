@@ -95,7 +95,7 @@ PREFIX="${PREFIX:-${NGM_ROOT}/${PHP_SERIES}}"
 BUILD_ROOT="${BUILD_ROOT:-/usr/local/src/ngm-php7-build}"
 SRC_DIR="${BUILD_ROOT}/php-${PHP_RELEASE}"
 
-OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.9}"
+OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}"
 OPENSSL_PREFIX="${OPENSSL_PREFIX:-${NGM_ROOT}/openssl-3.5}"
 CURL_VERSION="${CURL_VERSION:-8.23.0}"
 CURL_PREFIX="${CURL_PREFIX:-${NGM_ROOT}/curl-gnutls}"
@@ -109,12 +109,12 @@ MCRYPT_PREFIX="${MCRYPT_PREFIX:-${NGM_ROOT}/libmcrypt}"
 # repos share the /opt/ngm/php/openssl-3.5 prefix, so they MUST pin the same
 # OpenSSL — otherwise a build for one version rebuilds the shared prefix out from
 # under the others.
-OPENSSL_SHA256="${OPENSSL_SHA256:-603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a}"  # openssl-3.5.9.tar.gz
+OPENSSL_SHA256="${OPENSSL_SHA256:-809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03}"  # openssl-3.5.10.tar.gz
 CURL_SHA256="${CURL_SHA256:-8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5}"        # curl-8.23.0.tar.xz
 MCRYPT_SHA256="${MCRYPT_SHA256:-e4eb6c074bbab168ac47b947c195ff8cef9d51a211cdd18ca9c9ef34d27a373e}"     # libmcrypt-2.5.8.tar.gz
 # Snuffleupagus source tarball digest — same policy as above (empty warns with
 # the computed digest; non-empty enforces, mismatch aborts). Pin per SNUFFLEUPAGUS_VERSION.
-SNUFFLEUPAGUS_SHA256="${SNUFFLEUPAGUS_SHA256:-080cf7e24d15a8650e271837030fca546e627c7a4c7317710c683282fdcb71c6}"                                                       # v0.14.0 GitHub tag archive
+SNUFFLEUPAGUS_SHA256="${SNUFFLEUPAGUS_SHA256:-356a97af89517a91dbab37b1cb6bd6f81f4732f29e4db847da895a13c96781d5}"                                                       # v0.15.0 GitHub tag archive
 
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 2)}"
 FORCE="${FORCE:-0}"
@@ -140,7 +140,7 @@ ENABLE_SNUFFLEUPAGUS="${ENABLE_SNUFFLEUPAGUS:-0}"
 if [ "$PHP5" = "1" ] && [ "$ENABLE_SNUFFLEUPAGUS" = "1" ]; then
   echo "ERROR: Snuffleupagus needs PHP 7.0+; it cannot be built for PHP ${PHP_MINOR}." >&2; exit 2
 fi
-SNUFFLEUPAGUS_VERSION="${SNUFFLEUPAGUS_VERSION:-0.14.0}"
+SNUFFLEUPAGUS_VERSION="${SNUFFLEUPAGUS_VERSION:-0.15.0}"
 SNUFFLEUPAGUS_REPO="${SNUFFLEUPAGUS_REPO:-https://github.com/jvoisin/snuffleupagus}"
 SP_RULES_DIR="${SP_RULES_DIR:-${PREFIX}/etc/snuffleupagus.d}"
 
