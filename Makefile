@@ -37,7 +37,8 @@ REL_DATE      := $(shell date -u +%Y.%m.%d)
 # what shapes the packaged binaries (release: must be committed; tag: must not
 # have changed since dist/ was built). Tests and docs are left out on purpose.
 BUILD_INPUTS  := build.sh patches patches-local ioncube Makefile \
-                 packaging/linux/mkpkg.sh packaging/linux/cpanel-scl.sh
+                 packaging/linux/mkpkg.sh packaging/linux/cpanel-scl.sh \
+                 tools/elf-drop-verneed.py
 
 DIST_DIR      := dist
 CACHE_DIR     := .cache
@@ -85,7 +86,7 @@ image: ## Build the EL9 builder image (cached by build.sh's hash)
 	  printf '%s\n' \
 	    'FROM $(BUILD_IMAGE)' \
 	    'COPY build.sh /tmp/build.sh' \
-	    'RUN bash -c "set -e; export ENABLE_SNUFFLEUPAGUS=1; source /tmp/build.sh; install_deps; dnf install -y rpm-build patchelf dpkg git && dnf clean all"' \
+	    'RUN bash -c "set -e; export ENABLE_SNUFFLEUPAGUS=1; source /tmp/build.sh; install_deps; dnf install -y rpm-build patchelf binutils python3 dpkg git && dnf clean all"' \
 	    > "$$ctx/Containerfile"; \
 	  echo "→ building $(BUILDER)"; \
 	  $(PODMAN) build --network host -t $(BUILDER) "$$ctx"; rc=$$?; rm -rf "$$ctx"; exit $$rc; \
