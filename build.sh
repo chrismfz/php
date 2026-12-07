@@ -114,7 +114,7 @@ CURL_SHA256="${CURL_SHA256:-8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9
 MCRYPT_SHA256="${MCRYPT_SHA256:-e4eb6c074bbab168ac47b947c195ff8cef9d51a211cdd18ca9c9ef34d27a373e}"     # libmcrypt-2.5.8.tar.gz
 # Snuffleupagus source tarball digest — same policy as above (empty warns with
 # the computed digest; non-empty enforces, mismatch aborts). Pin per SNUFFLEUPAGUS_VERSION.
-SNUFFLEUPAGUS_SHA256="${SNUFFLEUPAGUS_SHA256:-080cf7e24d15a8650e271837030fca546e627c7a4c7317710c683282fdcb71c6}"                                                       # v0.14.0 GitHub tag archive
+SNUFFLEUPAGUS_SHA256="${SNUFFLEUPAGUS_SHA256:-356a97af89517a91dbab37b1cb6bd6f81f4732f29e4db847da895a13c96781d5}"                                                       # v0.15.0 GitHub tag archive
 
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 2)}"
 FORCE="${FORCE:-0}"
@@ -140,7 +140,7 @@ ENABLE_SNUFFLEUPAGUS="${ENABLE_SNUFFLEUPAGUS:-0}"
 if [ "$PHP5" = "1" ] && [ "$ENABLE_SNUFFLEUPAGUS" = "1" ]; then
   echo "ERROR: Snuffleupagus needs PHP 7.0+; it cannot be built for PHP ${PHP_MINOR}." >&2; exit 2
 fi
-SNUFFLEUPAGUS_VERSION="${SNUFFLEUPAGUS_VERSION:-0.14.0}"
+SNUFFLEUPAGUS_VERSION="${SNUFFLEUPAGUS_VERSION:-0.15.0}"
 SNUFFLEUPAGUS_REPO="${SNUFFLEUPAGUS_REPO:-https://github.com/jvoisin/snuffleupagus}"
 SP_RULES_DIR="${SP_RULES_DIR:-${PREFIX}/etc/snuffleupagus.d}"
 
