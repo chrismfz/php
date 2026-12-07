@@ -64,7 +64,10 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   echo "PHP ${m}:"
   missing="$(for b in "$php" "${P}/sbin/php-fpm" "${P}"/lib/php/extensions/*/*.so; do ldd "$b" 2>/dev/null | grep 'not found' || true; done)"
   [ -z "$missing" ] || fail "${m}: unresolved libraries: ${missing}"
-  "$php" -v | head -1 | grep -q "^PHP ${m}\." || fail "${m}: php -v"
+  "$php" -v 2>/tmp/stderr.log | head -1 | grep -q "^PHP ${m}\." || fail "${m}: php -v"
+  # nothing on stderr: a loader warning (e.g. libpq's "no version information
+  # available") lands in every cron mail, wp-cli run and FPM journal
+  [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php -v wrote to stderr"; }
   ok "$("$php" -v | head -1 | cut -c1-40)"
   mods="$("$php" -m)"
   for x in openssl curl gd mbstring ldap tidy zip pgsql pdo_mysql sqlite3 soap xsl gmp; do
@@ -81,7 +84,11 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   "$php" -r 'tidy_parse_string("<p>x"); $z=new ZipArchive; $f=tempnam("/tmp","z"); $z->open($f, ZipArchive::OVERWRITE); $z->addFromString("a","b"); $z->close(); $ok = strlen(crypt("x","\$6\$salt")) > 20; if (function_exists("password_hash")) $ok = $ok && password_verify("x", password_hash("x", PASSWORD_DEFAULT)); exit($ok ? 0 : 1);' \
     || fail "${m}: bundled libraries (tidy / zip / crypt)"
   ok "bundled tidy, zip, crypt"
-  "${P}/sbin/php-fpm" -t >/dev/null 2>&1 || { "${P}/sbin/php-fpm" -t; fail "${m}: php-fpm -t"; }
+  "${P}/sbin/php-fpm" -t >/tmp/stderr.log 2>&1 || { cat /tmp/stderr.log; fail "${m}: php-fpm -t"; }
+  # its one expected line is the "test is successful" NOTICE; anything else fails
+  if grep -qv -e 'NOTICE: configuration file .* test is successful$' -e '^[[:space:]]*$' /tmp/stderr.log; then
+    cat /tmp/stderr.log >&2; fail "${m}: php-fpm -t printed more than its success notice"
+  fi
   ok "php-fpm -t"
   if [ "$CPANEL" = 1 ]; then
     scl="ngm-php${m//./}"

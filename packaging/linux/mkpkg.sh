@@ -73,6 +73,9 @@ die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 command -v rpmbuild >/dev/null 2>&1 || die "rpmbuild missing (not the builder image?)"
 command -v dpkg-deb >/dev/null 2>&1 || die "dpkg-deb missing (not the builder image?)"
 command -v patchelf >/dev/null 2>&1 || die "patchelf missing (not the builder image?)"
+grep -q -- --clear-symbol-version < <(patchelf --help 2>&1) || die "patchelf lacks --clear-symbol-version (needs >= 0.12)"
+command -v objdump >/dev/null 2>&1 && command -v readelf >/dev/null 2>&1 || die "binutils missing (not the builder image?)"
+command -v python3 >/dev/null 2>&1 || die "python3 missing (not the builder image?)"
 
 WORK="$(mktemp -d /tmp/mkpkg.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
@@ -87,6 +90,33 @@ COMMON_VERSION="${OPENSSL_VERSION}+curl${CURL_VERSION}"
 COMMIT="$(git -C "$SRC" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 
 is_elf() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c4 "$1" 2>/dev/null | tr -d '\0')" = $'\x7fELF' ]; }
+
+# EL's libpq versions its symbols RHPG_9.6, a Red Hat-only name; Debian's libpq5
+# defines no versions, so there every php/php-fpm start printed "libpq.so.5: no
+# version information available" to stderr (cron mail, wp-cli, the FPM journal).
+# libpq stays the distro's (soname-stable, security updates): instead every
+# staged ELF loses the RHPG requirement. patchelf makes each symbol reference
+# unversioned; tools/elf-drop-verneed.py then removes the libpq.so.5 -> RHPG_9.6
+# record, which glibc checks on its own. Unversioned references bind to EL's
+# versioned libpq as well (its default version), so one binary serves both.
+unversion_libpq() {
+  local root="$1" f s n=0
+  local -a args
+  while IFS= read -r -d '' f; do
+    is_elf "$f" || continue
+    args=()
+    while read -r s; do args+=(--clear-symbol-version "$s"); done \
+      < <(objdump -T "$f" | awk '/\(RHPG_[^)]*\)/ {print $NF}' | sort -u)
+    [ "${#args[@]}" -gt 0 ] || continue
+    patchelf "${args[@]}" "$f"
+    python3 -I "${SRC}/tools/elf-drop-verneed.py" libpq.so.5 "$f" >/dev/null
+    if grep -q 'RHPG_' < <(objdump -T "$f"; readelf -V "$f"); then
+      die "${f#"$root"}: still requires an RHPG_ symbol version"
+    fi
+    n=$((n + 1))
+  done < <(find "$root" -type f -print0)
+  log "cleared the RHPG (EL libpq) symbol versions in ${n} ELF file(s)"
+}
 
 # Sonames the packaged ELFs need that nothing in the package or the private
 # prefixes provides: what the distro must supply.
@@ -220,11 +250,15 @@ deb_build() {
     arch=all
   fi
   for d in "$@"; do deps="${d}${deps:+, ${deps}}"; done
+  # Installed-Size (KiB, everything but DEBIAN/): without it apt says "0 B"
+  local kib
+  kib="$(du -sk --apparent-size --exclude=DEBIAN -- "$root" | cut -f1)"
   {
     echo "Package: ${name}"
     echo "Version: ${version}-1.${PKG_STAMP}"
     echo "Architecture: ${arch}"
     echo "Maintainer: ${MAINTAINER}"
+    echo "Installed-Size: ${kib}"
     [ -n "$deps" ] && echo "Depends: ${deps}"
     echo "Section: php"
     echo "Priority: optional"
@@ -367,6 +401,7 @@ do_php() {
   find "${stage}${NGM_ROOT}" \( -name '*.a' -o -name '*.la' \) -delete
   # cPanel registration (a no-op without cPanel); the rpm's scriptlets run it
   install -D -m 0755 "${SRC}/packaging/linux/cpanel-scl.sh" "${stage}${NGM_ROOT}/${minor}/ngm/cpanel-scl.sh"
+  unversion_libpq "$stage"
 
   local summary desc
   summary="NGM security-patched PHP ${release} (CLI, FPM, CGI) under ${NGM_ROOT}/${minor}"
