@@ -101,20 +101,26 @@ is_elf() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(head -c4 "$1" 2>/dev/null | tr -
 # versioned libpq as well (its default version), so one binary serves both.
 unversion_libpq() {
   local root="$1" f s n=0
-  local -a args
-  while IFS= read -r -d '' f; do
-    is_elf "$f" || continue
+  local -a args elfs=()
+  while IFS= read -r -d '' f; do is_elf "$f" && elfs+=("$f"); done < <(find "$root" -type f -print0)
+  for f in "${elfs[@]}"; do
+    grep -q 'RHPG_' < <(readelf -V "$f") || continue
+    # the version column is the one before the name: "(RHPG_9.6)" on newer
+    # binutils, a bare "RHPG_9.6" on EL9's 2.35
     args=()
     while read -r s; do args+=(--clear-symbol-version "$s"); done \
-      < <(objdump -T "$f" | awk '/\(RHPG_[^)]*\)/ {print $NF}' | sort -u)
-    [ "${#args[@]}" -gt 0 ] || continue
+      < <(objdump -T "$f" | awk 'NF > 1 && $(NF-1) ~ /^\(?RHPG_/ {print $NF}' | sort -u)
+    [ "${#args[@]}" -gt 0 ] || die "${f#"$root"}: needs RHPG_ but no RHPG_ symbol was parsed from objdump -T"
     patchelf "${args[@]}" "$f"
     python3 -I "${SRC}/tools/elf-drop-verneed.py" libpq.so.5 "$f" >/dev/null
+    n=$((n + 1))
+  done
+  # stage-wide, independent of the parsing above: nothing may still need RHPG_
+  for f in "${elfs[@]}"; do
     if grep -q 'RHPG_' < <(objdump -T "$f"; readelf -V "$f"); then
       die "${f#"$root"}: still requires an RHPG_ symbol version"
     fi
-    n=$((n + 1))
-  done < <(find "$root" -type f -print0)
+  done
   log "cleared the RHPG (EL libpq) symbol versions in ${n} ELF file(s)"
 }
 

@@ -68,6 +68,8 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   # nothing on stderr: a loader warning (e.g. libpq's "no version information
   # available") lands in every cron mail, wp-cli run and FPM journal
   [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php -v wrote to stderr"; }
+  "${P}/bin/php-cgi" -v >/dev/null 2>/tmp/stderr.log || fail "${m}: php-cgi -v"
+  [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php-cgi -v wrote to stderr"; }
   ok "$("$php" -v | head -1 | cut -c1-40)"
   mods="$("$php" -m)"
   for x in openssl curl gd mbstring ldap tidy zip pgsql pdo_mysql sqlite3 soap xsl gmp; do
