@@ -95,7 +95,7 @@ PREFIX="${PREFIX:-${NGM_ROOT}/${PHP_SERIES}}"
 BUILD_ROOT="${BUILD_ROOT:-/usr/local/src/ngm-php7-build}"
 SRC_DIR="${BUILD_ROOT}/php-${PHP_RELEASE}"
 
-OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.9}"
+OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}"
 OPENSSL_PREFIX="${OPENSSL_PREFIX:-${NGM_ROOT}/openssl-3.5}"
 CURL_VERSION="${CURL_VERSION:-8.23.0}"
 CURL_PREFIX="${CURL_PREFIX:-${NGM_ROOT}/curl-gnutls}"
@@ -109,7 +109,7 @@ MCRYPT_PREFIX="${MCRYPT_PREFIX:-${NGM_ROOT}/libmcrypt}"
 # repos share the /opt/ngm/php/openssl-3.5 prefix, so they MUST pin the same
 # OpenSSL — otherwise a build for one version rebuilds the shared prefix out from
 # under the others.
-OPENSSL_SHA256="${OPENSSL_SHA256:-603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a}"  # openssl-3.5.9.tar.gz
+OPENSSL_SHA256="${OPENSSL_SHA256:-809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03}"  # openssl-3.5.10.tar.gz
 CURL_SHA256="${CURL_SHA256:-8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5}"        # curl-8.23.0.tar.xz
 MCRYPT_SHA256="${MCRYPT_SHA256:-e4eb6c074bbab168ac47b947c195ff8cef9d51a211cdd18ca9c9ef34d27a373e}"     # libmcrypt-2.5.8.tar.gz
 # Snuffleupagus source tarball digest — same policy as above (empty warns with
