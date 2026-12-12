@@ -33,6 +33,8 @@ if command -v dnf >/dev/null 2>&1; then
   fi
   dnf -q install -y scl-utils >/dev/null 2>&1 || fail "scl-utils"
   mkdir -p /usr/local/cpanel && printf '#!/bin/sh\nexit 0\n' > /usr/local/cpanel/cpanel && chmod +x /usr/local/cpanel/cpanel
+  # and mod_lsapi: its handler map, with a line of cPanel's own that must survive
+  mkdir -p /etc/container && printf 'application/x-httpd-ea-php74___lsphp /opt/cpanel/ea-php74/root/usr/bin/lsphp\n' > /etc/container/php.handler
   CPANEL=1
   pkgs=(/pkgs/rpm/ngm-php-common-*.rpm /pkgs/rpm/ngm-php[0-9]*.rpm)
   meta=(/pkgs/rpm/ngm-php-[0-9]*.noarch.rpm)
@@ -70,6 +72,9 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php -v wrote to stderr"; }
   "${P}/bin/php-cgi" -v >/dev/null 2>/tmp/stderr.log || fail "${m}: php-cgi -v"
   [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php-cgi -v wrote to stderr"; }
+  # lsphp: judge the banner, 5.3's exits 1 after -v
+  "${P}/bin/lsphp" -v 2>/tmp/stderr.log | head -1 | grep -q "^PHP ${m}\.[0-9]* (litespeed)" || fail "${m}: lsphp -v"
+  [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: lsphp -v wrote to stderr"; }
   ok "$("$php" -v | head -1 | cut -c1-40)"
   mods="$("$php" -m)"
   for x in openssl curl gd mbstring ldap tidy zip pgsql pdo_mysql sqlite3 soap xsl gmp; do
@@ -98,7 +103,10 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
     [ -x "/opt/ngm/${scl}/root/usr/bin/php-cgi" ] && [ -x "/opt/ngm/${scl}/root/usr/sbin/php-fpm" ] || fail "${m}: SCL root lacks php-cgi / php-fpm"
     [ "$(readlink -f "/opt/ngm/${scl}/root/etc")" = "$(readlink -f "${P}/etc")" ] || fail "${m}: SCL etc is not the runtime's etc"
     scl enable "$scl" 'php -v' | head -1 | grep -q "^PHP ${m}\." || fail "${m}: scl enable ${scl} php -v"
-    ok "cPanel: registered as SCL ${scl}"
+    grep -qx "application/x-httpd-${scl}___lsphp /opt/ngm/${scl}/root/usr/bin/lsphp" /etc/container/php.handler \
+      || fail "${m}: lsphp not registered with mod_lsapi"
+    [ -x "/opt/ngm/${scl}/root/usr/bin/lsphp" ] || fail "${m}: SCL root lacks lsphp"
+    ok "cPanel: registered as SCL ${scl} (+ lsphp with mod_lsapi)"
   fi
 done
 
@@ -106,6 +114,8 @@ if [ "$CPANEL" = 1 ]; then
   last="$(ls -d /opt/ngm/php/[0-9]*.[0-9]* | tail -1)"; last="${last##*/}"; scl="ngm-php${last//./}"
   dnf -q remove -y "$scl" >/tmp/remove.log 2>&1 || { tail -20 /tmp/remove.log; fail "dnf remove ${scl}"; }
   ! scl --list 2>/dev/null | grep -qx "$scl" && [ ! -e "/etc/scl/prefixes/${scl}" ] || fail "cPanel: ${scl} still registered after removal"
-  ok "cPanel: removing ${scl} unregisters it"
+  ! grep -q "^application/x-httpd-${scl}___lsphp " /etc/container/php.handler || fail "cPanel: ${scl} lsphp still in php.handler after removal"
+  grep -q '^application/x-httpd-ea-php74___lsphp ' /etc/container/php.handler || fail "cPanel: removing ${scl} dropped an ea-php line from php.handler"
+  ok "cPanel: removing ${scl} unregisters it (SCL and mod_lsapi)"
 fi
 echo "PASS ${DISTRO}"
