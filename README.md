@@ -197,7 +197,7 @@ release, not through apt/dnf. Nothing is installed on the build host.
 | package | what |
 |---|---|
 | `ngm-php` | metapackage: requires every `ngm-phpNN`. **Install this one**: a minor added later becomes a new dependency and arrives with the next `dnf upgrade` / `apt upgrade` (not `apt-get upgrade`, which never installs a new package) |
-| `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, ionCube, OPcache, the Snuffleupagus module (not enabled) |
+| `ngm-phpNN` | one minor under `/opt/ngm/php/<minor>`: CLI, FPM, CGI, `lsphp` (LiteSpeed SAPI), ionCube, OPcache, the Snuffleupagus module (not enabled) |
 | `ngm-php-common` | the private OpenSSL 3.5, curl (GnuTLS), libmcrypt and the bundled libraries under `/opt/ngm/php`, shared by every minor |
 
 Installing on a server:
@@ -216,6 +216,14 @@ script does nothing, so NGM-only servers get the same rpm. The rpms carry **Epoc
 they replace the `ngm-phpNN` built by `deploy-cpanel.sh` (Epoch 0): the replacement carries
 cPanel's FPM pools and an edited `php.ini` (`.rpmsave`) into `/opt/ngm/php/<minor>/etc`
 and keeps the old `etc/` aside as `etc.pre-ngm-<time>`.
+
+**mod_lsapi** (CloudLinux / LiteSpeed): once it is installed, cPanel offers the `lsapi`
+handler for every PHP, ours included, and mod_lsapi looks the binary up in
+`/etc/container/php.handler`, which CloudLinux fills in for `ea-`/`alt-php` only. So each
+`ngm-phpNN` ships `bin/lsphp`, and its registration adds
+`application/x-httpd-ngm-phpNN___lsphp /opt/ngm/ngm-phpNN/root/usr/bin/lsphp` there (only
+when the file exists) and removes it on erase. Installed mod_lsapi after ngm-php? Run
+`/opt/ngm/php/<minor>/ngm/cpanel-scl.sh register <minor>` once per minor (or reinstall).
 
 Debian notes: the bundled (EL) OpenLDAP reads `/etc/openldap/ldap.conf`, which the
 package links to `/etc/ldap/ldap.conf`; its Cyrus SASL finds no Debian SASL plugins, so

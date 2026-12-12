@@ -390,13 +390,17 @@ do_php() {
   case "$minor" in 5.*) sp=0 ;; esac
   log "building PHP ${minor} (build.sh) -> ${NGM_ROOT}/${minor}"
   rm -rf "${NGM_ROOT:?}/${minor}"
-  # RUNPATH -> the bundled libraries first (build.sh appends env LDFLAGS)
-  FORCE=1 ENABLE_SNUFFLEUPAGUS="$sp" PHP_MINOR="$minor" NGM_ROOT="$NGM_ROOT" \
+  # RUNPATH -> the bundled libraries first (build.sh appends env LDFLAGS).
+  # lsphp too: cPanel offers its lsapi handler for every PHP once mod_lsapi is
+  # installed, and cpanel-scl.sh registers ours with it.
+  FORCE=1 ENABLE_SNUFFLEUPAGUS="$sp" ENABLE_LSPHP=1 PHP_MINOR="$minor" NGM_ROOT="$NGM_ROOT" \
   LDFLAGS="-Wl,-rpath,${LIBDIR}" \
     bash "${SRC}/build.sh"
   release="$("${NGM_ROOT}/${minor}/bin/php" -n -r 'echo PHP_VERSION;')"
-  patchelf --print-rpath "${NGM_ROOT}/${minor}/bin/php" | grep -q "${LIBDIR}" \
-    || die "php ${minor} was linked without ${LIBDIR} in its RUNPATH"
+  for b in php php-cgi lsphp; do
+    patchelf --print-rpath "${NGM_ROOT}/${minor}/bin/${b}" | grep -q "${LIBDIR}" \
+      || die "${b} ${minor} was linked without ${LIBDIR} in its RUNPATH"
+  done
 
   stage="${WORK}/stage-php${nodot}"
   mkdir -p "${stage}${NGM_ROOT}"
@@ -410,8 +414,8 @@ do_php() {
   unversion_libpq "$stage"
 
   local summary desc
-  summary="NGM security-patched PHP ${release} (CLI, FPM, CGI) under ${NGM_ROOT}/${minor}"
-  desc="PHP ${release}, past php.net's end of life, with the CloudLinux EA4 security series and NGM's own patches (${HOMEPAGE}, ${COMMIT}). CLI, FPM and CGI with ionCube and OPcache, linked against ngm-php-common's private OpenSSL 3.5 and curl. Installs under ${NGM_ROOT}/${minor}, never into the system PHP."
+  summary="NGM security-patched PHP ${release} (CLI, FPM, CGI, lsphp) under ${NGM_ROOT}/${minor}"
+  desc="PHP ${release}, past php.net's end of life, with the CloudLinux EA4 security series and NGM's own patches (${HOMEPAGE}, ${COMMIT}). CLI, FPM, CGI and lsphp (LiteSpeed SAPI) with ionCube and OPcache, linked against ngm-php-common's private OpenSSL 3.5 and curl. Installs under ${NGM_ROOT}/${minor}, never into the system PHP."
   log "packaging ngm-php${nodot} ${release}"
   # Epoch 1: always newer than the ngm-phpNN rpms deploy-cpanel.sh built on
   # cPanel hosts (Epoch 0), which this package replaces and re-registers.
