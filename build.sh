@@ -655,8 +655,11 @@ build_php() {
   [ "$PHP5" = "1" ] && php5_configure=("--with-mysql=mysqlnd")
   [ "$USE_OPCACHE" = "1" ] && opcache_configure=("--enable-opcache")
   # 5.6+ builds every program SAPI it is asked for in one run, so lsphp rides the
-  # FPM pass; 5.3 builds only one and gets its own pass below.
-  [ "$ENABLE_LSPHP" = "1" ] && [ "$PHP_MINOR" != "5.3" ] && lsphp_configure=("--with-litespeed")
+  # FPM pass; 5.3 builds only one and gets its own pass below. 7.4 renamed the
+  # switch to --enable-litespeed, and configure silently ignores the old one.
+  if [ "$ENABLE_LSPHP" = "1" ] && [ "$PHP_MINOR" != "5.3" ]; then
+    if [ "$PHP74" = "1" ]; then lsphp_configure=("--enable-litespeed"); else lsphp_configure=("--with-litespeed"); fi
+  fi
   if [ "$PHP74" = "1" ]; then
     lib_configure=(
       --with-zip
@@ -730,7 +733,7 @@ build_php() {
     make -j"$JOBS"
     make install
     if [ "${#lsphp_configure[@]}" -gt 0 ]; then
-      [ -x sapi/litespeed/php ] || die "--with-litespeed produced no sapi/litespeed/php."
+      [ -x sapi/litespeed/php ] || die "${lsphp_configure[*]} produced no sapi/litespeed/php."
       install -m 0755 sapi/litespeed/php "${PREFIX}/bin/lsphp"
     fi
 
