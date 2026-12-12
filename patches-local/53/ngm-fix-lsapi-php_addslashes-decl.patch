@@ -1,0 +1,28 @@
+From: NGM <ngm@localhost>
+Subject: [PATCH] ngm-fix: declare php_addslashes() in the 5.3 LiteSpeed SAPI
+
+What: sapi/litespeed/lsapi_main.c calls php_addslashes() (for magic_quotes_gpc)
+without including ext/standard/php_string.h, so the compiler assumes it returns
+int. On 64-bit that truncates the returned char * to 32 bits, and lsphp stores
+the truncated pointer as the request variable's string: with magic_quotes_gpc
+= On, the first GET/POST/COOKIE value crashes lsphp or reads foreign memory.
+gcc 11+ only warns (implicit-function-declaration), which build.sh downgrades
+from an error for the old trees, so the build succeeds.
+
+Why ours: the 5.3 lsphp is new here (ENABLE_LSPHP, for cPanel's mod_lsapi
+handler); 5.4+ removed magic quotes and this code with it. Include the header,
+as the CGI and CLI SAPIs do.
+
+Provenance: ours. Behaviour change: none, beyond lsphp working with
+magic_quotes_gpc = On. Delete when: never (5.3 is frozen), or with the 5.3 lsphp.
+---
+--- a/sapi/litespeed/lsapi_main.c
++++ b/sapi/litespeed/lsapi_main.c
+@@ -23,6 +23,7 @@
+ #include "php_main.h"
+ #include "php_ini.h"
+ #include "php_variables.h"
++#include "ext/standard/php_string.h"
+ #include "zend_highlight.h"
+ #include "zend.h"
+ 

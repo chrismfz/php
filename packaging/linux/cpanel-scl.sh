@@ -13,6 +13,13 @@
 #   /opt/ngm/ngm-phpNN/{etc,root/etc}      -> /opt/ngm/php/<minor>/etc
 # so cPanel's php.ini edits and FPM pools land in the file PHP really reads.
 #
+# mod_lsapi (CloudLinux / LiteSpeed): cPanel offers the "lsapi" handler for every
+# PHP once mod_lsapi is installed, and names it application/x-httpd-<scl>___lsphp;
+# mod_lsapi finds the binary for that name in /etc/container/php.handler, which
+# CloudLinux fills in for ea-/alt-php only. register adds our line there (only
+# when the file exists, i.e. mod_lsapi is installed) and unregister removes it.
+# Installing mod_lsapi later? Run this script's register again.
+#
 # Migration: a host may still have the deploy-cpanel.sh layout, whose etc/ was a
 # real directory (cPanel's FPM pools and edited php.ini live there). On register,
 # its files are carried into the runtime's etc/ (never over a shipped file; an
@@ -30,6 +37,7 @@ scl="ngm-php${nodot}"
 vendor=/opt/ngm
 sdir="${vendor}/${scl}"
 prefix="/opt/ngm/php/${minor}"
+handlers=/etc/container/php.handler   # mod_lsapi's handler -> binary map
 
 # replace whatever is at $2 (file, symlink, or a stale directory moved aside) by a symlink to $1
 link() {
@@ -60,7 +68,7 @@ register)
   link "${prefix}/etc" "${sdir}/etc"
   link "${prefix}/etc" "${sdir}/root/etc"
 
-  for b in php php-cgi php-config phpize phar phar.phar; do
+  for b in php php-cgi lsphp php-config phpize phar phar.phar; do
     [ -e "${prefix}/bin/${b}" ] && ln -sfn "${prefix}/bin/${b}" "${sdir}/root/usr/bin/${b}"
   done
   ln -sfn "${prefix}/sbin/php-fpm" "${sdir}/root/usr/sbin/php-fpm"
@@ -76,8 +84,18 @@ export PATH="${sdir}/root/usr/bin:${sdir}/root/usr/sbin\${PATH:+:\${PATH}}"
 EOF
   chmod 644 "${sdir}/enable"
   printf '%s\n' "$vendor" > "/etc/scl/prefixes/${scl}"
+
+  if [ -f "$handlers" ] && [ -x "${prefix}/bin/lsphp" ]; then
+    line="application/x-httpd-${scl}___lsphp ${sdir}/root/usr/bin/lsphp"
+    grep -qxF "$line" "$handlers" || {
+      sed -i "\\|^application/x-httpd-${scl}___lsphp |d" "$handlers"
+      printf '%s\n' "$line" >> "$handlers"
+      echo "${scl}: registered lsphp with mod_lsapi (${handlers})"
+    }
+  fi
   ;;
 unregister)
+  [ -f "$handlers" ] && sed -i "\\|^application/x-httpd-${scl}___lsphp |d" "$handlers"
   rm -f "/etc/scl/prefixes/${scl}" "${sdir}/enable"
   rm -rf "${sdir}/root"
   [ -L "${sdir}/etc" ] && rm -f "${sdir}/etc"
