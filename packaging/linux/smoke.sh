@@ -73,7 +73,8 @@ for P in /opt/ngm/php/[0-9]*.[0-9]*; do
   "${P}/bin/php-cgi" -v >/dev/null 2>/tmp/stderr.log || fail "${m}: php-cgi -v"
   [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: php-cgi -v wrote to stderr"; }
   # lsphp: judge the banner, 5.3's exits 1 after -v
-  "${P}/bin/lsphp" -v 2>/tmp/stderr.log | head -1 | grep -q "^PHP ${m}\.[0-9]* (litespeed)" || fail "${m}: lsphp -v"
+  lsv="$("${P}/bin/lsphp" -v 2>/tmp/stderr.log | head -1 || true)"
+  case "$lsv" in "PHP ${m}."*" (litespeed)"*) ;; *) fail "${m}: lsphp -v reports '${lsv}'" ;; esac
   [ ! -s /tmp/stderr.log ] || { cat /tmp/stderr.log >&2; fail "${m}: lsphp -v wrote to stderr"; }
   ok "$("$php" -v | head -1 | cut -c1-40)"
   mods="$("$php" -m)"
