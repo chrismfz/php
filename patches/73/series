@@ -105,3 +105,15 @@ php-7.3-CVE-2026-128090.patch -p1
 php-7.3-CVE-2026-129292.patch -p1
 php-7.3-CVE-2026-129474.patch -p1
 php-7.3-CVE-2026-129481.patch -p1
+php-7.3-CVE-2026-151055.patch -p1
+php-7.3-CVE-2026-151056.patch -p1
+php-7.3-CVE-2026-151113.patch -p1
+php-7.3-CVE-2026-150630.patch -p1
+php-7.3-CVE-2026-128988.patch -p1
+php-7.3-CVE-2026-150690.patch -p1
+php-7.3-CVE-2026-150728.patch -p1
+php-7.3-CVE-2026-150387.patch -p1
+php-7.3-CVE-2026-151070.patch -p1
+php-7.3-CVE-2026-151083.patch -p1
+php-7.3-CVE-2026-151112.patch -p1
+php-7.3-CVE-2024-8928.patch -p1
