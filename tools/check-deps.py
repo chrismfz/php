@@ -31,7 +31,9 @@ Checked, each only where this repo pins it:
                    we import (CVE-2025-14181/2026-91765, 2026-10). Behind = a new
                    release; the report lists the CVEs its new %changelog entries
                    name that our patches do not (read from the RPM header, no
-                   rpm(1) needed). --bump only records the release seen.
+                   rpm(1) needed). --bump only records the release seen. Since
+                   2026-12 CloudLinux no longer publishes the alt-phpNN core
+                   SRPMs: that is reported as "gone", not as an error.
 
     ./tools/check-deps.py                  # report (exit 0 current, 3 behind, 2 error)
     ./tools/check-deps.py --bump           # also rewrite pins / re-import series
@@ -87,6 +89,7 @@ class Result:
     def __init__(self, name, pinned, latest=None, note="", error=""):
         self.name, self.pinned, self.latest = name, pinned, latest
         self.note, self.error, self.bumped = note, error, False
+        self.gone = False   # watch source no longer published; reported, not an error
 
     @property
     def behind(self):
@@ -372,7 +375,17 @@ def check_altphp():
             continue
         rels = {int(c) for c in re.findall(rf"{re.escape(pkg)}-{re.escape(ver)}-(\d+)\.{el}\.src\.rpm", listings[base])}
         if not rels:
-            results.append(Result(label, seen, error=f"no {pkg}-{ver}-*.{el}.src.rpm in {base}"))
+            # CloudLinux took the alt-phpNN core SRPMs out of its public source repos
+            # (2026-12; only alt-phpNN-pecl-* and friends are left). A listing that
+            # loads but holds no SRPM of the package is that, not a broken check: say
+            # so without failing the run, and pick the watch up again if they return.
+            if re.search(rf"{re.escape(pkg)}-[a-z]", listings[base]):
+                r = Result(label, seen, seen, note=f"{pkg}-{ver} SRPMs are no longer published in {base} "
+                                                    f"(only {pkg}-* add-ons are); nothing to watch")
+                r.gone = True
+                results.append(r)
+            else:
+                results.append(Result(label, seen, error=f"no {pkg}-{ver}-*.{el}.src.rpm in {base}"))
             continue
         newest = max(rels | {rel})
         r = Result(label, seen, f"{ver}-{newest}.{el}")
@@ -406,7 +419,7 @@ def check_altphp():
 def markdown(results, build_sh):
     rows = ["| input | pinned | latest | state |", "|---|---|---|---|"]
     for r in results:
-        state = ("**error**: " + r.error) if r.error else (
+        state = ("**error**: " + r.error) if r.error else "no longer published (watch idle)" if r.gone else (
             ("bumped" if r.bumped else "**behind**") if r.behind else
             ("pin updated" if r.bumped else "current"))
         rows.append(f"| {r.name} | `{r.pinned}` | `{r.latest or '?'}` | {state} |")
@@ -454,6 +467,8 @@ def main():
     for r in results:
         if r.error:
             print(f"{r.name:16} ERROR  {r.error}")
+        elif r.gone:
+            print(f"{r.name:16} gone   {r.pinned}  ({r.note})")
         elif r.behind or r.bumped:
             verb = "bumped" if r.bumped else "BEHIND"
             print(f"{r.name:16} {verb:6} {r.pinned} -> {r.latest}" + (f"  ({r.note})" if r.note else ""))

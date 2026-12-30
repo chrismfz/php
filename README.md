@@ -328,6 +328,9 @@ new `debian/patches`; `--bump` there only records what was seen. The same goes f
 CloudLinux's own **alt-php** builds (`altphp/<nn>/ALTPHP`, check `altphp`): they
 have shipped fixes weeks before the ea-php SRPM we import, so a new alt-php release
 is reported with the CVEs its new changelog entries name that our patches do not.
+Since 2026-12 CloudLinux no longer publishes the alt-phpNN core SRPMs (only the
+`alt-phpNN-pecl-*` add-ons are left); the check reports that as `gone`, not as an
+error, and resumes on its own if they come back.
 
 ## Plan B — a second source of backports (Freexian ELTS)
 
@@ -358,6 +361,8 @@ them alone:
   reached alt-php53/56/72 in 2026-10, while ea-php still lacked them in 2026-11).
   `check-deps.py` (check `altphp`) reports a new release and the CVEs it names that
   our patches do not; we then check our tree and port, as with ELTS.
+  Idle since 2026-12: the core alt-phpNN SRPMs were taken out of the public
+  source repos, so ELTS is now the only open second source.
 - **If EA4 closes:** keep the last series; take new fixes from ELTS for 5.6/7.0/7.3/7.4
   (the audit says which apply as-is), port them to 7.1/7.2 and 5.3 the same way, and
   carry them as `patches-local/<nn>/CVE-*.patch` with the usual header. Upstream's
